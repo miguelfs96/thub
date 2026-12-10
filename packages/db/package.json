@@ -1,0 +1,32 @@
+{
+  "name": "@omnihub/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"const fs=require('fs'),path=require('path');fs.mkdirSync('dist/migrations',{recursive:true});for(const f of fs.readdirSync('src/migrations'))fs.copyFileSync(path.join('src/migrations',f),path.join('dist/migrations',f));\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "migrate": "tsx src/migrate.ts",
+    "seed": "tsx src/seed.ts",
+    "test": "node --test dist/crypto.test.js"
+  },
+  "dependencies": {
+    "@omnihub/shared": "*",
+    "bcryptjs": "^3.0.2",
+    "pg": "^8.13.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "@types/pg": "^8.11.11",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3"
+  }
+}

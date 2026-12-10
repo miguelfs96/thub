@@ -1,0 +1,120 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { query, withTransaction } from '@omnihub/db';
+import type { ChannelType } from '@omnihub/shared';
+import { getOutboundQueue, publishRealtimeEvent } from '../lib/queues.js';
+
+const sendMessageSchema = z.object({
+  content: z.string().min(1),
+});
+
+export async function conversationRoutes(app: FastifyInstance) {
+  app.get('/conversations', { preHandler: [app.authenticate] }, async (request) => {
+    const { status, channel } = request.query as { status?: string; channel?: string };
+    const conditions: string[] = [];
+    const params: unknown[] = [];
+
+    if (status) {
+      params.push(status);
+      conditions.push(`c.status = $${params.length}`);
+    }
+    if (channel) {
+      params.push(channel);
+      conditions.push(`c.channel = $${params.length}`);
+    }
+
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    const { rows } = await query(
+      `SELECT c.*,
+              ct.name AS contact_name,
+              ct.phone AS contact_phone,
+              a.name AS agent_name,
+              q.name AS queue_name,
+              u.name AS assigned_user_name
+       FROM conversations c
+       JOIN contacts ct ON ct.id = c.contact_id
+       LEFT JOIN ai_agents a ON a.id = c.current_agent_id
+       LEFT JOIN queues q ON q.id = c.queue_id
+       LEFT JOIN users u ON u.id = c.assigned_user_id
+       ${where}
+       ORDER BY c.last_message_at DESC
+       LIMIT 100`,
+      params
+    );
+
+    return { conversations: rows };
+  });
+
+  app.get('/conversations/:id/messages', { preHandler: [app.authenticate] }, async (request) => {
+    const { id } = request.params as { id: string };
+    const { rows } = await query(
+      'SELECT * FROM messages WHERE conversation_id = $1 ORDER BY created_at ASC',
+      [id]
+    );
+    return { messages: rows };
+  });
+
+  app.post('/conversations/:id/messages', { preHandler: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = sendMessageSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'Conteúdo da mensagem é obrigatório.' });
+    }
+
+    const message = await withTransaction(async (client) => {
+      const { rows: convs } = await client.query<{
+        id: string;
+        channel: ChannelType;
+        external_id: string;
+      }>(
+        `SELECT c.id, c.channel, ct.external_id
+         FROM conversations c
+         JOIN contacts ct ON ct.id = c.contact_id
+         WHERE c.id = $1`,
+        [id]
+      );
+      const conv = convs[0];
+      if (!conv) return null;
+
+      const { rows } = await client.query<{ id: string; content: string }>(
+        `INSERT INTO messages (conversation_id, sender_type, sender_user_id, content)
+         VALUES ($1, 'human', $2, $3)
+         RETURNING *`,
+        [id, request.user.id, parsed.data.content]
+      );
+
+      await client.query(
+        `UPDATE conversations
+         SET status = 'human_assigned',
+             assigned_user_id = COALESCE(assigned_user_id, $1),
+             last_message_at = NOW(),
+             updated_at = NOW()
+         WHERE id = $2`,
+        [request.user.id, id]
+      );
+
+      return { message: rows[0], conv };
+    });
+
+    if (!message) return reply.code(404).send({ error: 'Conversa não encontrada.' });
+
+    await getOutboundQueue()
+      .add('human-reply', {
+        messageId: message.message.id,
+        conversationId: id,
+        channel: message.conv.channel,
+        recipientExternalId: message.conv.external_id,
+        content: parsed.data.content,
+      })
+      .catch(() => {});
+
+    await publishRealtimeEvent({
+      type: 'message.created',
+      conversationId: id,
+      payload: { message: message.message },
+      timestamp: new Date().toISOString(),
+    });
+
+    return reply.code(201).send({ message: message.message });
+  });
+}

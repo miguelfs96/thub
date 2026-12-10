@@ -1,0 +1,166 @@
+# Especificação de Projeto: Plataforma de Atendimento Multicanal, Multiatendente e Studio de Agentes de IA (Stack Dedicada por Cliente)
+
+## 1. Objetivo e Modelo Operacional
+
+Construir uma **plataforma completa de atendimento omnichannel (WhatsApp Cloud API, Instagram Direct e Facebook Messenger) com Studio de Agentes de IA, Roteadores, Regras de Follow-up, Tools Dinâmicas, Escalonamento Inteligente (Casos de Dúvida/Pausa da IA) e Inbox Multiatendente**, projetada para ser **instalada como uma stack completa e independente por cliente** via Docker.
+
+### Modelo de Operação (Operador da Plataforma & Administrador do Cliente)
+- **Provisionamento (Você / Operador):**
+  - Sobe uma nova instância completa para cada cliente usando a mesma stack Docker isolada (domínio próprio, banco próprio, Redis próprio, credenciais Meta e criptografia própria).
+- **Administração dentro do Sistema (Você ou o Administrador do Cliente):**
+  - **Gestão de Atendentes e Filas:** Criar/editar/desativar atendentes, definir papéis (`ADMIN` / `AGENT`) e organizar setores/filas.
+  - **Studio de Agentes de IA:** Criar múltiplos agentes personalizados (ex.: *Triagem Geral*, *Comercial*, *Suporte Técnico*, *Pós-venda*), definindo identidade, *system prompt*, regras de comportamento, limiar de confiança/incerteza, base de conhecimento (RAG), **provider e modelo de IA**, e quais **tools** cada agente pode acionar.
+  - **Roteadores Inteligentes:** Configurar regras de entrada e transferência (por canal, horário comercial, palavra-chave, intenção classificada por IA ou fila) para decidir qual agente de IA ou fila humana assume cada conversa.
+  - **Regras de Follow-up:** Criar cadências automáticas de acompanhamento quando o cliente parar de responder (intervalos de tempo, número máximo de tentativas, mensagem gerada por IA ou template fixo, cancelamento automático se o cliente responder ou se um humano assumir).
+  - **Tools Dinâmicas & Integrações:** Cadastrar ferramentas HTTP/Webhook customizadas (com headers, autenticação, payload JSON/schema de parâmetros), ativar ferramentas nativas do sistema e conectar servidores **MCP (Model Context Protocol)**.
+  - **Providers de IA:** Configurar chaves de API (armazenadas criptografadas no PostgreSQL) e escolher entre os principais providers do mercado por agente ou como padrão global (com opção de *fallback*).
+
+---
+
+## 2. Stack Tecnológica e Motores de IA
+
+- **Backend & API:** Node.js 22+ + TypeScript (Fastify ou NestJS).
+- **Orquestração de Agentes de IA (TypeScript):**
+  - **Vercel AI SDK (`ai`)** como camada unificada de execução, *structured outputs*, *tool calling* e troca dinâmica de providers/modelos.
+  - **LangGraph.js** para fluxos de estado determinísticos/híbridos, roteamento multi-agente, interrupção/pausa (*human-in-the-loop*) e *handoff* humano.
+  - **MCP (`@modelcontextprotocol/sdk`)** para conectar ferramentas externas padronizadas.
+- **Providers de IA Suportados Nativamente (selecionáveis na UI):**
+  - **OpenAI** (`@ai-sdk/openai`)
+  - **Anthropic** (`@ai-sdk/anthropic`)
+  - **Google Gemini** (`@ai-sdk/google`)
+  - **Groq** (`@ai-sdk/groq`)
+  - **DeepSeek** (`@ai-sdk/deepseek`)
+  - **Mistral** (`@ai-sdk/mistral`)
+  - **OpenRouter / OpenAI-Compatible / Ollama** (`@openrouter/ai-sdk-provider` / `@ai-sdk/openai-compatible`) para modelos abertos ou gateways.
+- **Frontend (Inbox + Casos de Escalonamento + Admin Studio):** React / Next.js ou Vue + Tailwind CSS, com atualização em tempo real via WebSockets ou SSE.
+- **Banco de Dados Relacional e Vetorial:** PostgreSQL 16+ com extensão **pgvector**.
+- **Filas, Agendamentos e Cache:** Redis 7+ + **BullMQ** (filas de entrada, *debounce*, *workers* de IA, agendamento atrasado (*delayed jobs*) para **follow-ups**, envio *outbound* e *retries*).
+- **Infraestrutura:** Docker + Docker Compose + Traefik ou Nginx (TLS/HTTPS).
+
+---
+
+## 3. Arquitetura de Containers (Docker Stack Completa)
+
+Cada instalação de cliente sobe os seguintes serviços isolados na rede interna Docker:
+
+1. **`proxy` (Traefik ou Nginx):** Terminação HTTPS/TLS, roteamento para `web` e `api`, e suporte a WebSockets.
+2. **`api` (Node.js/TypeScript):**
+   - Recebe e valida assinaturas dos webhooks da Meta (WhatsApp, Instagram, Facebook) e enfileira eventos.
+   - Expõe endpoints REST para: Inbox, **Casos de Escalonamento da IA**, Atendentes/Filas, **CRUD de Agentes**, **Roteadores**, **Regras de Follow-up**, **Tools**, **Providers de IA** (com criptografia AES-256-GCM das chaves) e **Base de Conhecimento (RAG)**.
+3. **`worker-inbox` (Node.js/TypeScript + BullMQ):**
+   - Processa mensagens recebidas, cria/atualiza contatos e conversas, executa o **Motor de Roteamento** para definir o agente ou fila inicial, respeita bloqueios quando a conversa está pausada/aguardando caso humano, cancela follow-ups pendentes quando o cliente responde e notifica o painel em tempo real.
+4. **`worker-ai` (Node.js/TypeScript + BullMQ):**
+   - Carrega dinamicamente do banco a configuração do agente ativo (provider, modelo, temperatura, *system prompt*, RAG vinculado e *tools* habilitadas).
+   - Executa o raciocínio com Vercel AI SDK + LangGraph.js, avalia se possui base suficiente para responder/concluir a etapa e, caso encontre lacuna de informação, exceção de negócio ou falha de *tool*, **pausa a execução da IA e abre um Caso para o atendente**.
+5. **`worker-followup` (Node.js/TypeScript + BullMQ):**
+   - Processa *delayed jobs* agendados pelas regras de follow-up.
+   - Antes de disparar cada follow-up, valida: (a) se a conversa ainda aguarda resposta do cliente, (b) se a IA **não** está pausada por caso pendente e nenhum humano assumiu, (c) se está dentro do horário permitido e (d) se respeita a janela de 24h do canal (ou utiliza *Message Template* aprovado no WhatsApp).
+6. **`worker-outbound` (Node.js/TypeScript + BullMQ):**
+   - Envia mensagens e templates para WhatsApp Cloud API, Instagram Messaging API e Facebook Messenger API com *rate limit*, *retry* exponencial e *dead-letter queue*.
+7. **`web` (Frontend):**
+   - **Módulo Inbox:** Atendimento multiatendente em tempo real, indicador visual quando a IA está **pausada aguardando orientação**, resumo de contexto, transferência entre filas/agentes e encerramento.
+   - **Módulo Casos / Pendências da IA:** Fila dedicada de casos abertos pela IA quando não soube responder/finalizar, permitindo ao atendente: (1) responder como prosseguir e **devolver o controle para a IA continuar**, (2) **assumir o chat humano** diretamente ou (3) **salvar a orientação na Base de Conhecimento (RAG)** para futuras conversas.
+   - **Módulo Admin Studio:** Gestão de Atendentes e Filas, Criação e edição de Agentes de IA, Configuração de Providers de IA, Construtor de Roteadores, Construtor de Regras de Follow-up e Cadastro/teste de Tools.
+8. **`postgres` (PostgreSQL + `pgvector`):** Dados persistentes em volume local.
+9. **`redis` (Redis):** Filas BullMQ, *delayed jobs* de follow-up, *debounce* e cache em volume local.
+
+---
+
+## 4. Detalhamento dos Módulos Configuráveis e Regra de Pausa da IA
+
+### 4.1. Pausa Inteligente da IA e Abertura de Caso para Atendente (`ai_cases`)
+Para evitar que o agente invente respostas (*alucinação*), entre em loop ou trave o cliente quando não souber concluir um atendimento:
+- **Gatilhos de Pausa Automática:**
+  1. **Ausência de resposta na Base de Conhecimento (RAG) / Baixa Confiança:** O agente identifica via *structured output* ou *tool* nativa (`pause_and_open_case`) que não possui informação confiável para responder ou finalizar o fluxo.
+  2. **Exceção de Regra de Negócio ou Ação Sensível:** Pedido fora da política configurada no *system prompt* (ex.: desconto especial, cancelamento fora do prazo, caso atípico).
+  3. **Falha Técnica em Tool:** Uma API/Webhook externo falha após *retries* e impede a conclusão da tarefa.
+  4. **Solicitação Explícita de Humano:** Cliente pede para falar com um atendente.
+- **Comportamento ao Pausar:**
+  - O status da conversa muda imediatamente para `ai_paused_case` (ou `waiting_human`) e **a IA para de responder automaticamente** naquela conversa até haver intervenção humana (evitando respostas duplicadas ou erradas caso o cliente mande novas mensagens enquanto aguarda).
+  - É criado um registro estruturado em **`ai_cases`** vinculado à conversa e à fila responsável, contendo:
+    - **Motivo da pausa** (`no_knowledge`, `cannot_complete_task`, `tool_error`, `user_requested_human`).
+    - **Resumo do contexto até o momento** gerado pelo agente.
+    - **Pergunta/dúvida específica da IA para o atendente** (ex.: *"Cliente perguntou se entregamos no CEP X com prazo urgente; não encontrei essa regra na base. Como devo prosseguir?"*).
+    - **Sugestão de resposta** (opcional, para agilizar o atendente).
+  - O sistema envia opcionalmente uma mensagem configurável de transição ao cliente (ex.: *"Um instante, estou validando essa informação com nossa equipe e já te retorno."*), sem prometer prazos irreais.
+  - O painel dispara alerta em tempo real (WebSocket/SSE + badge/notificação) para os atendentes da fila.
+- **Resolução do Caso pelo Atendente (3 caminhos no painel):**
+  1. **Orientar IA e Retomar (`instruct_and_resume`):** O atendente escreve a instrução/resposta no caso (e opcionalmente marca *"Salvar na Base de Conhecimento"*). O `worker-ai` recebe essa orientação como contexto privilegiado, formula a resposta final ao cliente e **retoma o atendimento autônomo**.
+  2. **Assumir Atendimento (`takeover_human`):** O atendente fecha o caso assumindo a conversa (`human_assigned`) e passa a conversar diretamente no Inbox.
+  3. **Encerrar (`resolve_and_close`):** O caso e a conversa são finalizados.
+
+### 4.2. Providers de IA (`ai_providers`)
+- O administrador cadastra e ativa um ou mais providers (OpenAI, Anthropic, Google Gemini, Groq, DeepSeek, Mistral, OpenRouter, Ollama).
+- As chaves são criptografadas em repouso no banco usando `APP_ENCRYPTION_KEY` do `.env` e nunca retornam em texto puro para o frontend (apenas mascaradas).
+- Permite botão **"Testar Conexão"** na tela e definição de **provider/modelo de fallback** caso o principal falhe ou atinja *rate limit*.
+
+### 4.3. Studio de Agentes de IA (`ai_agents`)
+Cada agente criado no sistema possui:
+- Nome, descrição, status (`active` / `inactive`) e flag `is_default`.
+- Provider e modelo selecionados (ex.: `gpt-4o-mini`, `claude-sonnet-4-5`, `gemini-2.5-flash`, `llama-3.3-70b-versatile` via Groq, etc.), temperatura e limite máximo de passos/tool-calls por turno.
+- **System Prompt**, instruções de personalidade, **critérios explícitos de quando parar e abrir caso para o atendente**, fila padrão de destino dos casos e mensagem de transição ao pausar.
+- Vínculo com coleções de **Base de Conhecimento (RAG)** (`pgvector`) e vínculo com **Tools** específicas.
+- Possibilidade de transferir a conversa para **outro Agente de IA especializado** (ex.: Triagem -> Comercial) ou para uma **Fila Humana**.
+
+### 4.4. Roteadores (`routing_rules`)
+Motor avaliado na abertura de conversa ou mudança de estágio, ordenado por prioridade:
+- **Condições suportadas:** Canal (`whatsapp`, `instagram`, `facebook`), horário/dia da semana (dentro/fora do expediente), palavras-chave na primeira mensagem, origem/tag do contato ou **classificação semântica por IA** (intenção).
+- **Ações suportadas:** Atribuir a um `ai_agent_id` específico, atribuir diretamente a uma fila humana (`queue_id`), enviar mensagem automática de boas-vindas/ausência ou iniciar uma regra de follow-up.
+
+### 4.5. Regras de Follow-up (`followup_rules` e `followup_executions`)
+Cadências automatizadas para evitar perda de leads/atendimentos sem resposta:
+- **Gatilhos:** Conversa aguardando resposta do cliente após envio da IA (ou após etapa específica) por $X$ minutos/horas.
+- **Cadência em passos:** Ex.: Passo 1 após 15 min, Passo 2 após 2 horas, Passo 3 após 23 horas (antes de fechar a janela de 24h da Meta).
+- **Conteúdo:** Mensagem gerada dinamicamente pelo Agente de IA com base no contexto da conversa, texto fixo ou *Template Oficial* (quando fora da janela de 24h no WhatsApp).
+- **Regras de parada:** Cancela automaticamente todos os agendamentos pendentes assim que o cliente responder, a IA pausar por abertura de caso, um atendente humano assumir ou a conversa for encerrada.
+
+### 4.6. Tools Dinâmicas (`ai_tools`)
+Permite que o operador ou o administrador do cliente crie ferramentas sem precisar alterar código-fonte:
+- **Tools Nativas (Built-in):** `pause_and_open_case` (obrigatória/nativa para pausa com abertura de caso), `transfer_to_human_queue`, `transfer_to_ai_agent`, `update_contact_info`, `add_conversation_tag`, `schedule_followup`, `close_conversation`.
+- **Tools HTTP / Webhook Customizadas:**
+  - Nome técnico (slug), descrição (usada pelo LLM para saber quando chamar), método (`GET`, `POST`, `PUT`, `PATCH`), URL, headers/autenticação (Bearer, API Key), **esquema de parâmetros de entrada (JSON Schema / campos tipados)** e mapeamento de resposta.
+  - Botão de **"Testar Tool"** no painel para validar o retorno antes de vincular ao agente.
+- **Tools MCP:** Cadastro de endpoints de servidores MCP externos para descoberta e execução de ferramentas compatíveis.
+
+---
+
+## 5. Modelo de Dados Essencial (PostgreSQL + pgvector)
+
+O Antigravity deve estruturar migrations para:
+- `users`, `queues`, `queue_members` (atendentes, administradores e setores).
+- `ai_providers` (`id`, `provider_type`, `display_name`, `encrypted_api_key`, `base_url`, `default_model`, `is_active`, `created_at`).
+- `ai_agents` (`id`, `name`, `description`, `provider_id`, `model_name`, `temperature`, `system_prompt`, `fallback_queue_id`, `pause_transition_message`, `max_steps`, `is_default`, `is_active`, `created_at`).
+- `ai_tools` (`id`, `name`, `description`, `tool_type`, `config_json`, `input_schema_json`, `is_active`, `created_at`).
+- `ai_agent_tools` (relação N:N entre `ai_agents` e `ai_tools`).
+- `routing_rules` (`id`, `name`, `priority`, `condition_type`, `condition_config_json`, `target_type`, `target_id`, `is_active`).
+- `followup_rules` (`id`, `name`, `agent_id`, `queue_id`, `steps_json`, `respect_business_hours`, `is_active`).
+- `followup_executions` (`id`, `conversation_id`, `rule_id`, `current_step`, `next_run_at`, `status`, `job_id`).
+- `contacts`, `conversations` (incluindo `current_agent_id`, `queue_id`, `assigned_user_id`, `status` [`ai_active`, `ai_paused_case`, `waiting_human`, `human_assigned`, `closed`], `ai_summary`), `messages`.
+- `ai_cases` (`id`, `conversation_id`, `agent_id`, `queue_id`, `assigned_user_id`, `reason`, `context_summary`, `agent_question`, `suggested_reply`, `status` [`open`, `in_review`, `resolved_resumed_ai`, `resolved_human_takeover`, `closed`], `human_instruction`, `saved_to_knowledge`, `resolved_by_user_id`, `created_at`, `resolved_at`).
+- `knowledge_collections`, `knowledge_chunks` (com coluna `embedding vector(...)` no `pgvector` e vínculo com `ai_agents`).
+- `ai_execution_logs` (auditoria de provider, modelo, tokens, latência, tools executadas, se disparou pausa/caso e custo estimado).
+
+---
+
+## 6. Processo de Provisionamento de Novo Cliente (Nova Instalação)
+
+1. Copiar o template da stack para o diretório/servidor do novo cliente (ex.: `/opt/clientes/<slug-cliente>`).
+2. Gerar `.env` exclusivo com `APP_ENCRYPTION_KEY`, segredos JWT, credenciais do PostgreSQL/Redis, credenciais da Meta (WhatsApp, Instagram, Facebook) e domínio do cliente.
+3. Executar `docker compose up -d --build`.
+4. Rodar migrations automáticas e seed inicial (criando o usuário `ADMIN`, filas padrão, *tools* nativas pré-cadastradas — incluindo `pause_and_open_case` — e um Agente de Triagem modelo).
+5. Configurar DNS + TLS e registrar a URL de webhook na Meta.
+6. Entregar o acesso ao painel para você ou o cliente finalizar a personalização dos agentes, providers, roteadores, follow-ups, tools e cadastrar os atendentes.
+
+---
+
+## 7. Roteiro de Execução Esperado para o Antigravity
+
+O Antigravity deve implementar e validar o projeto na seguinte ordem:
+
+1. **Monorepo & Infraestrutura Docker:** Estrutura de pastas (`apps/api`, `apps/worker-inbox`, `apps/worker-ai`, `apps/worker-followup`, `apps/worker-outbound`, `apps/web`, `packages/shared`), `docker-compose.yml`, `Dockerfile` por serviço, `.env.example` e proxy.
+2. **Banco de Dados, Criptografia & Seed:** Migrations completas com `pgvector` (incluindo tabela `ai_cases`), serviço de criptografia AES-256-GCM para chaves de API e seed com usuário admin + *tools* nativas.
+3. **API Core, Casos de Escalonamento & CRUDs do Studio:** Autenticação/RBAC, gestão de atendentes/filas, endpoints de resolução de `ai_cases` (retomar IA, assumir chat ou salvar no RAG), CRUD de Providers (com teste de conexão), Agentes, Roteadores, Follow-ups, Tools (com executor/testador HTTP) e ingestão de documentos para RAG.
+4. **Webhooks Meta & Workers de Mensageria:** Recebimento e envio para WhatsApp Cloud API, Instagram e Messenger via BullMQ (`worker-inbox` e `worker-outbound`) com bloqueio automático de disparo da IA quando a conversa estiver em `ai_paused_case` e eventos em tempo real no painel.
+5. **Motor de Agentes, Pausa Inteligente, Roteamento & Follow-up (`worker-ai` e `worker-followup`):** Execução dinâmica multi-provider via Vercel AI SDK + LangGraph.js, RAG no `pgvector`, *tool* nativa `pause_and_open_case` com resumo e pergunta ao atendente, retomada da IA após instrução humana, roteamento entre agentes/filas e cadências de follow-up com cancelamento automático.
+6. **Frontend Completo (Inbox + Casos da IA + Admin Studio):** Interface moderna para operação dos atendentes, fila de **Casos Abertos pela IA** (com ações de instruir e retomar, assumir conversa ou salvar no conhecimento) e telas administrativas completas para configurar agentes, providers, roteadores, follow-ups, tools e atendentes.
+7. **Script de Provisionamento:** Script CLI/shell (`./scripts/new-client.sh`) que gera `.env` com chaves seguras, valida portas/domínio e sobe uma nova instalação limpa para qualquer novo cliente.

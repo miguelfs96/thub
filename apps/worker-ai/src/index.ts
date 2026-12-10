@@ -1,0 +1,258 @@
+import { generateText, type CoreMessage } from 'ai';
+import { Queue, Worker } from 'bullmq';
+import { Redis } from 'ioredis';
+import { decryptSecret, query } from '@omnihub/db';
+import {
+  QUEUE_NAMES,
+  REALTIME_CHANNEL,
+  type AiExecutionJob,
+  type AiProviderType,
+  type ChannelType,
+  type OutboundMessageJob,
+} from '@omnihub/shared';
+import { createLanguageModel } from './providers.js';
+import { searchAgentKnowledge } from './rag.js';
+import { buildAgentTools } from './tools.js';
+
+const redisUrl = process.env.REDIS_URL ?? 'redis://localhost:6379';
+const connection = new Redis(redisUrl, { maxRetriesPerRequest: null });
+const publisher = new Redis(redisUrl, { maxRetriesPerRequest: null });
+const outboundQueue = new Queue<OutboundMessageJob>(QUEUE_NAMES.OUTBOUND_MESSAGES, { connection });
+
+interface AgentRow {
+  id: string;
+  name: string;
+  provider_id: string | null;
+  model_name: string;
+  temperature: string | number;
+  system_prompt: string;
+  pause_criteria: string | null;
+  fallback_queue_id: string | null;
+  pause_transition_message: string | null;
+  max_steps: number;
+}
+
+interface ProviderRow {
+  id: string;
+  provider_type: AiProviderType;
+  encrypted_api_key: string;
+  base_url: string | null;
+  default_model: string;
+}
+
+const worker = new Worker<AiExecutionJob>(
+  QUEUE_NAMES.AI_EXECUTION,
+  async (job) => {
+    const { conversationId, agentId, humanInstruction } = job.data;
+    const startedAt = Date.now();
+
+    // 1. Verificar se conversa ainda está ativa para IA
+    const { rows: convRows } = await query<{
+      id: string;
+      status: string;
+      channel: ChannelType;
+      external_id: string;
+    }>(
+      `SELECT c.id, c.status, c.channel, ct.external_id
+       FROM conversations c
+       JOIN contacts ct ON ct.id = c.contact_id
+       WHERE c.id = $1`,
+      [conversationId]
+    );
+    const conv = convRows[0];
+    if (!conv || conv.status !== 'ai_active') {
+      console.log(`[worker-ai] Execução ignorada: conversa ${conversationId} em status=${conv?.status}`);
+      return;
+    }
+
+    // 2. Carregar agente e provider
+    const { rows: agentRows } = await query<AgentRow>(
+      'SELECT * FROM ai_agents WHERE id = $1 AND is_active = TRUE LIMIT 1',
+      [agentId]
+    );
+    const agent = agentRows[0];
+    if (!agent) return;
+
+    const { rows: providerRows } = await query<ProviderRow>(
+      agent.provider_id
+        ? 'SELECT * FROM ai_providers WHERE id = $1 AND is_active = TRUE'
+        : 'SELECT * FROM ai_providers WHERE is_active = TRUE ORDER BY is_fallback ASC, created_at ASC LIMIT 1',
+      agent.provider_id ? [agent.provider_id] : []
+    );
+
+    const primaryProvider = providerRows[0];
+    if (!primaryProvider) {
+      throw new Error('Nenhum provider de IA ativo configurado para executar o agente.');
+    }
+
+    const { rows: fallbackRows } = await query<ProviderRow>(
+      'SELECT * FROM ai_providers WHERE is_active = TRUE AND is_fallback = TRUE AND id <> $1 LIMIT 1',
+      [primaryProvider.id]
+    );
+    const fallbackProvider = fallbackRows[0];
+
+    // 3. Carregar histórico recente de mensagens
+    const { rows: msgRows } = await query<{
+      sender_type: 'contact' | 'ai' | 'human' | 'system';
+      content: string;
+    }>(
+      `SELECT sender_type, content
+       FROM messages
+       WHERE conversation_id = $1
+       ORDER BY created_at DESC
+       LIMIT 16`,
+      [conversationId]
+    );
+    const orderedMsgs = [...msgRows].reverse();
+    const lastContactMsg = [...orderedMsgs].reverse().find((m) => m.sender_type === 'contact')?.content ?? '';
+
+    // 4. Buscar contexto RAG
+    const ragChunks = await searchAgentKnowledge(agent.id, lastContactMsg);
+    const ragContext = ragChunks.length
+      ? `\n\n### Base de Conhecimento (RAG)\n${ragChunks
+          .map((c) => `- [${c.source_title}]: ${c.content}`)
+          .join('\n')}`
+      : '';
+
+    const instructionContext = humanInstruction
+      ? `\n\n### Orientação Oficial do Atendente Humano\nUse esta orientação privilegiada para responder ao cliente e continuar o atendimento: ${humanInstruction}`
+      : '';
+
+    const systemPrompt = [
+      agent.system_prompt,
+      agent.pause_criteria
+        ? `\n\n### Critérios Obrigatórios de Pausa\n${agent.pause_criteria}\nSempre que um critério ocorrer ou não houver base confiável, chame a tool pause_and_open_case imediatamente.`
+        : '',
+      ragContext,
+      instructionContext,
+    ]
+      .filter(Boolean)
+      .join('');
+
+    const messages: CoreMessage[] = orderedMsgs.map((m) => ({
+      role: m.sender_type === 'contact' ? 'user' : m.sender_type === 'system' ? 'system' : 'assistant',
+      content: m.content,
+    }));
+
+    let caseOpened = false;
+    const tools = await buildAgentTools({
+      conversationId,
+      agentId: agent.id,
+      fallbackQueueId: agent.fallback_queue_id,
+      pauseTransitionMessage: agent.pause_transition_message,
+      channel: conv.channel,
+      recipientExternalId: conv.external_id,
+      outboundQueue,
+      publisher,
+      onCaseOpened: () => {
+        caseOpened = true;
+      },
+    });
+
+    // 5. Executar com fallback automático
+    let usedProvider = primaryProvider;
+    let usedModel = agent.model_name || primaryProvider.default_model;
+    let result;
+
+    try {
+      const model = createLanguageModel({
+        providerType: primaryProvider.provider_type,
+        apiKey: decryptSecret(primaryProvider.encrypted_api_key),
+        baseUrl: primaryProvider.base_url,
+        modelName: usedModel,
+      });
+
+      result = await generateText({
+        model,
+        system: systemPrompt,
+        messages,
+        tools,
+        maxSteps: agent.max_steps,
+        temperature: Number(agent.temperature ?? 0.3),
+      });
+    } catch (primaryErr) {
+      if (!fallbackProvider) throw primaryErr;
+      usedProvider = fallbackProvider;
+      usedModel = fallbackProvider.default_model;
+
+      const fallbackModel = createLanguageModel({
+        providerType: fallbackProvider.provider_type,
+        apiKey: decryptSecret(fallbackProvider.encrypted_api_key),
+        baseUrl: fallbackProvider.base_url,
+        modelName: usedModel,
+      });
+
+      result = await generateText({
+        model: fallbackModel,
+        system: systemPrompt,
+        messages,
+        tools,
+        maxSteps: agent.max_steps,
+        temperature: Number(agent.temperature ?? 0.3),
+      });
+    }
+
+    const latencyMs = Date.now() - startedAt;
+    const toolNames = result.steps.flatMap((s) => s.toolCalls.map((tc) => tc.toolName));
+
+    // 6. Auditoria de execução
+    await query(
+      `INSERT INTO ai_execution_logs (
+        conversation_id, agent_id, provider_type, model_name,
+        input_tokens, output_tokens, latency_ms, tools_called_json, opened_case
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)`,
+      [
+        conversationId,
+        agent.id,
+        usedProvider.provider_type,
+        usedModel,
+        result.usage?.promptTokens ?? 0,
+        result.usage?.completionTokens ?? 0,
+        latencyMs,
+        JSON.stringify(toolNames),
+        caseOpened,
+      ]
+    );
+
+    // 7. Se não abriu caso de pausa, envia resposta da IA ao cliente
+    const replyText = result.text?.trim();
+    if (!caseOpened && replyText) {
+      const { rows: saved } = await query<{ id: string }>(
+        `INSERT INTO messages (conversation_id, sender_type, sender_agent_id, content)
+         VALUES ($1, 'ai', $2, $3)
+         RETURNING id`,
+        [conversationId, agent.id, replyText]
+      );
+
+      await query(
+        'UPDATE conversations SET last_message_at = NOW(), updated_at = NOW() WHERE id = $1',
+        [conversationId]
+      );
+
+      await outboundQueue.add('ai-reply', {
+        messageId: saved[0].id,
+        conversationId,
+        channel: conv.channel,
+        recipientExternalId: conv.external_id,
+        content: replyText,
+      });
+
+      await publisher.publish(
+        REALTIME_CHANNEL,
+        JSON.stringify({
+          type: 'message.created',
+          conversationId,
+          payload: { messageId: saved[0].id, senderType: 'ai' },
+          timestamp: new Date().toISOString(),
+        })
+      );
+    }
+  },
+  { connection, concurrency: 5 }
+);
+
+worker.on('failed', (job, err) => {
+  console.error(`[worker-ai] Job ${job?.id} falhou:`, err);
+});
+
+console.log(`[worker-ai] Escutando fila ${QUEUE_NAMES.AI_EXECUTION}...`);

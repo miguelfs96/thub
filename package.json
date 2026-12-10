@@ -1,0 +1,26 @@
+{
+  "name": "omnihub-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plataforma de Atendimento Multicanal, Multiatendente e Studio de Agentes de IA (Stack Dedicada por Cliente)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=@omnihub/web",
+    "dev:api": "npm run dev --workspace=@omnihub/api",
+    "build": "npm run build --workspace=@omnihub/shared && npm run build --workspace=@omnihub/db && npm run build --workspace=@omnihub/api && npm run build --workspace=@omnihub/web",
+    "build:shared": "npm run build --workspace=@omnihub/shared",
+    "build:db": "npm run build --workspace=@omnihub/db",
+    "build:api": "npm run build --workspace=@omnihub/api",
+    "build:web": "npm run build --workspace=@omnihub/web",
+    "db:migrate": "npm run migrate --workspace=@omnihub/db",
+    "db:seed": "npm run seed --workspace=@omnihub/db",
+    "test:db": "npm run test --workspace=@omnihub/db",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

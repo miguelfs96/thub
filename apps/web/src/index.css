@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  /* Paleta PayFlow Blue / Clean Neutral */
+  --color-canvas: #F8F9FB;
+  --color-sidebar: #F4F5F7;
+  --color-shell: #FFFFFF;
+
+  --color-brand-50: #EEF2FF;
+  --color-brand-100: #E0E7FF;
+  --color-brand-400: #6B84FF;
+  --color-brand-500: #4F6BFF;
+  --color-brand-600: #3E58E6;
+  --color-brand-700: #2E44C4;
+
+  --color-ink-900: #111827;
+  --color-ink-700: #374151;
+  --color-ink-500: #6B7280;
+  --color-ink-400: #9CA3AF;
+
+  --color-border-soft: #ECEEF2;
+  --color-border-muted: #E5E7EB;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink-900);
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #D1D5DB;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #9CA3AF;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,91 @@
+export type ChannelType = 'whatsapp' | 'instagram' | 'messenger';
+
+export type ConversationStatus =
+  | 'ai_active'
+  | 'ai_paused_case'
+  | 'waiting_human'
+  | 'human_assigned'
+  | 'closed';
+
+export type AiCaseReason =
+  | 'no_knowledge'
+  | 'cannot_complete_task'
+  | 'tool_error'
+  | 'user_requested_human';
+
+export type AiCaseStatus =
+  | 'open'
+  | 'in_review'
+  | 'resolved_resumed_ai'
+  | 'resolved_human_takeover'
+  | 'closed';
+
+export type AiProviderType =
+  | 'openai'
+  | 'anthropic'
+  | 'google'
+  | 'groq'
+  | 'deepseek'
+  | 'mistral'
+  | 'openrouter'
+  | 'ollama';
+
+export type UserRole = 'ADMIN' | 'AGENT';
+
+export interface HealthResponse {
+  status: 'ok' | 'degraded';
+  service: string;
+  timestamp: string;
+  version: string;
+}
+
+export const QUEUE_NAMES = {
+  INBOX_EVENTS: 'inbox-events',
+  AI_EXECUTION: 'ai-execution',
+  FOLLOWUP_JOBS: 'followup-jobs',
+  OUTBOUND_MESSAGES: 'outbound-messages',
+} as const;
+
+export const REALTIME_CHANNEL = 'omnihub:realtime';
+
+export interface InboxEventJob {
+  channel: ChannelType;
+  externalContactId: string;
+  contactName?: string;
+  contactPhone?: string;
+  externalMessageId?: string;
+  content: string;
+  mediaUrl?: string;
+  receivedAt: string;
+}
+
+export interface AiExecutionJob {
+  conversationId: string;
+  agentId: string;
+  triggerMessageId?: string;
+  humanInstruction?: string;
+}
+
+export interface FollowupJob {
+  executionId: string;
+  conversationId: string;
+  ruleId: string;
+  stepIndex: number;
+}
+
+export interface OutboundMessageJob {
+  messageId: string;
+  conversationId: string;
+  channel: ChannelType;
+  recipientExternalId: string;
+  content: string;
+  templateName?: string;
+  templateLanguage?: string;
+}
+
+export interface RealtimeEvent {
+  type: 'message.created' | 'conversation.updated' | 'ai_case.created' | 'ai_case.resolved';
+  conversationId: string;
+  payload: Record<string, unknown>;
+  timestamp: string;
+}
