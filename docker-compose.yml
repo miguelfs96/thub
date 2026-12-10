@@ -46,6 +46,21 @@ services:
     networks:
       - omnihub_net
 
+  waha:
+    image: devlikeapro/waha:latest
+    restart: unless-stopped
+    environment:
+      WAHA_API_KEY: ${WAHA_API_KEY:-omnihub_waha_secret}
+      WHATSAPP_DEFAULT_ENGINE: WEBJS
+      WHATSAPP_HOOK_URL: http://api:3001/webhooks/waha
+      WHATSAPP_HOOK_EVENTS: message
+    ports:
+      - "3000:3000"
+    volumes:
+      - waha_data:/app/.sessions
+    networks:
+      - omnihub_net
+
   api:
     build:
       context: .
@@ -134,6 +149,7 @@ services:
 volumes:
   pg_data:
   redis_data:
+  waha_data:
 
 networks:
   omnihub_net:

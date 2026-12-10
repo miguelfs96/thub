@@ -52,6 +52,9 @@ const MODULE_NEXT_STEPS: Record<Exclude<ModuleId, 'dashboard'>, string[]> = {
     'Criptografia AES-256-GCM das chaves no PostgreSQL',
     'Botão Testar Conexão e configuração de fallback automático',
   ],
+  channels: [
+    'Conexão via WAHA (QR Code) ou WhatsApp Cloud API Oficial (Meta)',
+  ],
 };
 
 export function ModulePlaceholder({ moduleId, onBackToDashboard }: ModulePlaceholderProps) {

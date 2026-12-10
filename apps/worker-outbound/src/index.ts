@@ -8,7 +8,42 @@ const connection = new Redis(redisUrl, { maxRetriesPerRequest: null });
 
 const META_GRAPH_VERSION = process.env.META_GRAPH_VERSION ?? 'v21.0';
 
+async function dispatchViaWaha(job: OutboundMessageJob): Promise<{ externalMessageId?: string }> {
+  const baseUrl = (process.env.WAHA_BASE_URL ?? 'http://waha:3000').replace(/\/$/, '');
+  const apiKey = process.env.WAHA_API_KEY ?? '';
+  const session = process.env.WAHA_SESSION ?? 'default';
+  const chatId = job.recipientExternalId.includes('@')
+    ? job.recipientExternalId
+    : `${job.recipientExternalId}@c.us`;
+
+  const res = await fetch(`${baseUrl}/api/sendText`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(apiKey ? { 'X-Api-Key': apiKey } : {}),
+    },
+    body: JSON.stringify({
+      session,
+      chatId,
+      text: job.content,
+    }),
+    signal: AbortSignal.timeout(12_000),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`WAHA API erro ${res.status}: ${errText}`);
+  }
+
+  const json = (await res.json()) as { id?: string };
+  return { externalMessageId: json.id };
+}
+
 async function dispatchToMeta(job: OutboundMessageJob): Promise<{ externalMessageId?: string }> {
+  if (job.channel === 'whatsapp' && process.env.WHATSAPP_PROVIDER === 'waha') {
+    return dispatchViaWaha(job);
+  }
+
   const accessToken = process.env.META_ACCESS_TOKEN;
   if (!accessToken) {
     throw new Error('META_ACCESS_TOKEN não configurado para envio outbound.');

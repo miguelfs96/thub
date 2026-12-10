@@ -10,6 +10,7 @@ import {
   Database,
   Users,
   Cpu,
+  QrCode,
   Sparkles,
   PanelLeftClose,
 } from 'lucide-react';
@@ -31,10 +32,11 @@ const ICONS: Record<ModuleId, React.ComponentType<{ className?: string }>> = {
   knowledge: Database,
   team: Users,
   providers: Cpu,
+  channels: QrCode,
 };
 
 const MENU_IDS: ModuleId[] = ['dashboard', 'inbox', 'ai-cases', 'agents', 'routers', 'followups'];
-const STUDIO_IDS: ModuleId[] = ['tools', 'knowledge', 'team', 'providers'];
+const STUDIO_IDS: ModuleId[] = ['channels', 'tools', 'knowledge', 'team', 'providers'];
 
 export function Sidebar({ activeModule, onSelectModule }: SidebarProps) {
   const menuItems = NAV_ITEMS.filter((item) => MENU_IDS.includes(item.id));

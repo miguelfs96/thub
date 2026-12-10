@@ -117,4 +117,60 @@ export async function conversationRoutes(app: FastifyInstance) {
 
     return reply.code(201).send({ message: message.message });
   });
+
+  app.post('/conversations/:id/return-to-ai', { preHandler: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const body = (request.body ?? {}) as { agent_id?: string };
+
+    const updated = await withTransaction(async (client) => {
+      let targetAgentId = body.agent_id ?? null;
+      if (!targetAgentId) {
+        const { rows: convRows } = await client.query<{ current_agent_id: string | null }>(
+          'SELECT current_agent_id FROM conversations WHERE id = $1',
+          [id]
+        );
+        if (!convRows[0]) return null;
+        targetAgentId = convRows[0].current_agent_id;
+      }
+
+      if (!targetAgentId) {
+        const { rows: defaultAgent } = await client.query<{ id: string }>(
+          'SELECT id FROM ai_agents WHERE is_default = TRUE AND is_active = TRUE LIMIT 1'
+        );
+        targetAgentId = defaultAgent[0]?.id ?? null;
+      }
+
+      const { rows } = await client.query(
+        `UPDATE conversations
+         SET status = 'ai_active',
+             assigned_user_id = NULL,
+             current_agent_id = COALESCE($1, current_agent_id),
+             updated_at = NOW()
+         WHERE id = $2
+         RETURNING *`,
+        [targetAgentId, id]
+      );
+
+      if (!rows[0]) return null;
+
+      await client.query(
+        `INSERT INTO messages (conversation_id, sender_type, sender_user_id, content, metadata_json)
+         VALUES ($1, 'system', $2, $3, '{"source":"return_to_ai"}'::jsonb)`,
+        [id, request.user.id, `Atendimento devolvido para a IA por ${request.user.name}.`]
+      );
+
+      return rows[0];
+    });
+
+    if (!updated) return reply.code(404).send({ error: 'Conversa não encontrada.' });
+
+    await publishRealtimeEvent({
+      type: 'conversation.updated',
+      conversationId: id,
+      payload: { status: 'ai_active' },
+      timestamp: new Date().toISOString(),
+    });
+
+    return { conversation: updated };
+  });
 }

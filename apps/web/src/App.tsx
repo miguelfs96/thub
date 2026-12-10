@@ -3,12 +3,57 @@ import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { DashboardView } from './components/dashboard/DashboardView';
 import { InboxView } from './components/modules/InboxView';
-import { ModulePlaceholder } from './components/modules/ModulePlaceholder';
+import { AiCasesView } from './components/modules/AiCasesView';
+import { AgentsStudioView } from './components/modules/AgentsStudioView';
+import { ProvidersView } from './components/modules/ProvidersView';
+import { RoutersView } from './components/modules/RoutersView';
+import { FollowupsView } from './components/modules/FollowupsView';
+import { ToolsView } from './components/modules/ToolsView';
+import { KnowledgeView } from './components/modules/KnowledgeView';
+import { TeamView } from './components/modules/TeamView';
+import { ChannelsView } from './components/modules/ChannelsView';
 import type { ModuleId } from './types/navigation';
 
 export function App() {
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
   const [globalSearch, setGlobalSearch] = useState('');
+
+  const renderModule = () => {
+    switch (activeModule) {
+      case 'dashboard':
+        return <DashboardView globalSearch={globalSearch} onNavigate={setActiveModule} />;
+      case 'inbox':
+        return (
+          <InboxView
+            globalSearch={globalSearch}
+            onNavigateToCases={() => setActiveModule('ai-cases')}
+          />
+        );
+      case 'ai-cases':
+        return (
+          <AiCasesView
+            globalSearch={globalSearch}
+            onOpenInbox={() => setActiveModule('inbox')}
+          />
+        );
+      case 'agents':
+        return <AgentsStudioView />;
+      case 'providers':
+        return <ProvidersView />;
+      case 'routers':
+        return <RoutersView />;
+      case 'followups':
+        return <FollowupsView />;
+      case 'tools':
+        return <ToolsView />;
+      case 'knowledge':
+        return <KnowledgeView />;
+      case 'team':
+        return <TeamView />;
+      case 'channels':
+        return <ChannelsView />;
+    }
+  };
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[#F8F9FB]">
@@ -24,22 +69,7 @@ export function App() {
         />
 
         <main className="flex-1 overflow-y-auto px-6 py-5">
-          {activeModule === 'dashboard' ? (
-            <DashboardView
-              globalSearch={globalSearch}
-              onNavigate={setActiveModule}
-            />
-          ) : activeModule === 'inbox' ? (
-            <InboxView
-              globalSearch={globalSearch}
-              onNavigateToCases={() => setActiveModule('ai-cases')}
-            />
-          ) : (
-            <ModulePlaceholder
-              moduleId={activeModule}
-              onBackToDashboard={() => setActiveModule('dashboard')}
-            />
-          )}
+          {renderModule()}
         </main>
       </div>
     </div>

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildApp } from './app.js';
 import { normalizeMetaWebhookPayload } from './routes/webhooks.js';
+import { normalizeWahaWebhookPayload } from './routes/whatsapp.js';
 
 test('GET /health retorna estrutura válida mesmo sem banco local', async () => {
   const app = await buildApp({ logger: false });
@@ -98,4 +99,34 @@ test('normalizeMetaWebhookPayload extrai mensagens de WhatsApp, Instagram e Mess
   assert.equal(igJobs.length, 1);
   assert.equal(igJobs[0].channel, 'instagram');
   assert.equal(igJobs[0].content, 'Oi IG');
+});
+
+test('normalizeWahaWebhookPayload extrai mensagem de entrada e ignora fromMe', () => {
+  const inbound = normalizeWahaWebhookPayload({
+    event: 'message',
+    payload: {
+      id: 'waha_1',
+      from: '5511988887777@c.us',
+      fromMe: false,
+      body: 'Olá via WAHA!',
+      _data: { notifyName: 'João' },
+    },
+  });
+
+  assert.ok(inbound);
+  assert.equal(inbound.channel, 'whatsapp');
+  assert.equal(inbound.externalContactId, '5511988887777');
+  assert.equal(inbound.contactName, 'João');
+  assert.equal(inbound.content, 'Olá via WAHA!');
+
+  const outboundIgnored = normalizeWahaWebhookPayload({
+    event: 'message',
+    payload: {
+      id: 'waha_2',
+      from: '5511988887777@c.us',
+      fromMe: true,
+      body: 'Minha própria mensagem',
+    },
+  });
+  assert.equal(outboundIgnored, null);
 });

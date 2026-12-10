@@ -160,6 +160,40 @@ export function InboxView({ globalSearch, onNavigateToCases }: InboxViewProps) {
     );
   }
 
+  async function handleReturnToAi() {
+    if (!activeConversation) return;
+    const nowTime = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === activeConversation.id
+          ? {
+              ...c,
+              status: 'ai_active',
+              assigned_user_name: undefined,
+              agent_name: c.agent_name ?? 'Triagem Geral',
+              messages: [
+                ...c.messages,
+                {
+                  id: `sys-${Date.now()}`,
+                  conversation_id: c.id,
+                  sender_type: 'system',
+                  content: 'Atendimento devolvido para a IA por Davis Levin.',
+                  created_at: nowTime,
+                },
+              ],
+            }
+          : c
+      )
+    );
+
+    if (getAuthToken()) {
+      await apiFetch(`/conversations/${activeConversation.id}/return-to-ai`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      }).catch(() => {});
+    }
+  }
+
   function handleCloseConversation() {
     if (!activeConversation) return;
     const nowTime = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -323,6 +357,18 @@ export function InboxView({ globalSearch, onNavigateToCases }: InboxViewProps) {
               </div>
 
               <div className="flex items-center gap-2">
+                {(activeConversation.status === 'human_assigned' ||
+                  activeConversation.status === 'waiting_human') && (
+                  <button
+                    type="button"
+                    onClick={() => void handleReturnToAi()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#4F6BFF]/30 bg-[#EEF2FF] px-3 py-2 text-[12px] font-semibold text-[#4F6BFF] transition-colors hover:bg-[#E0E7FF]"
+                  >
+                    <Bot className="h-3.5 w-3.5" />
+                    Devolver para IA
+                  </button>
+                )}
+
                 {activeConversation.status !== 'human_assigned' &&
                   activeConversation.status !== 'closed' && (
                     <button

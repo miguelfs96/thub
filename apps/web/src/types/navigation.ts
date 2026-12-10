@@ -8,7 +8,8 @@ export type ModuleId =
   | 'tools'
   | 'knowledge'
   | 'team'
-  | 'providers';
+  | 'providers'
+  | 'channels';
 
 export interface NavItem {
   id: ModuleId;
@@ -80,5 +81,11 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Providers de IA',
     breadcrumb: 'Modelos & Chaves',
     description: 'OpenAI, Anthropic, Gemini, Groq, DeepSeek, Mistral e fallback criptografado.',
+  },
+  {
+    id: 'channels',
+    label: 'Canais WhatsApp',
+    breadcrumb: 'WAHA QR & Oficial',
+    description: 'Conecte via WAHA (QR Code) ou WhatsApp Cloud API Oficial (Meta).',
   },
 ];
