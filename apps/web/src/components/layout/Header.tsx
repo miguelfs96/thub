@@ -1,20 +1,31 @@
-import { Search, Bell, Sparkles, ChevronDown } from 'lucide-react';
+import { Search, Bell, Sparkles, LogOut } from 'lucide-react';
 import type { ModuleId } from '../../types/navigation';
+import type { AuthUserInfo } from '../../lib/api';
 
 interface HeaderProps {
   activeModule: ModuleId;
+  user: AuthUserInfo;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   onOpenSettings: () => void;
   onOpenCases: () => void;
+  onLogout: () => void;
 }
 
 export function Header({
+  user,
   searchQuery,
   onSearchChange,
   onOpenSettings,
   onOpenCases,
+  onLogout,
 }: HeaderProps) {
+  const initials = user.name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('');
   return (
     <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b border-[#ECEEF2] bg-white px-6">
       {/* Left: Wide Search Bar (estilo PayFlow) */}
@@ -54,17 +65,24 @@ export function Header({
 
         <div className="flex items-center gap-2.5 pl-1">
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#4F6BFF] to-[#2E44C4] text-[12px] font-bold text-white">
-            DL
+            {initials || 'AD'}
           </div>
           <div className="hidden text-left sm:block">
             <div className="text-[13px] font-semibold leading-tight text-[#111827]">
-              Davis Levin
+              {user.name}
             </div>
             <div className="text-[11px] font-medium text-[#6B7280]">
-              Admin
+              {user.role}
             </div>
           </div>
-          <ChevronDown className="hidden h-3.5 w-3.5 text-[#9CA3AF] sm:block" />
+          <button
+            type="button"
+            onClick={onLogout}
+            title="Sair"
+            className="ml-1 flex h-8 w-8 items-center justify-center rounded-lg text-[#6B7280] transition-colors hover:bg-[#FEE2E2] hover:text-[#DC2626]"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
       </div>
     </header>

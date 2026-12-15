@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
+import { LoginView } from './components/auth/LoginView';
 import { DashboardView } from './components/dashboard/DashboardView';
 import { InboxView } from './components/modules/InboxView';
 import { AiCasesView } from './components/modules/AiCasesView';
@@ -12,11 +13,30 @@ import { ToolsView } from './components/modules/ToolsView';
 import { KnowledgeView } from './components/modules/KnowledgeView';
 import { TeamView } from './components/modules/TeamView';
 import { ChannelsView } from './components/modules/ChannelsView';
+import {
+  clearAuthSession,
+  getAuthToken,
+  getAuthUser,
+  type AuthUserInfo,
+} from './lib/api';
 import type { ModuleId } from './types/navigation';
 
 export function App() {
+  const [user, setUser] = useState<AuthUserInfo | null>(() =>
+    getAuthToken() ? getAuthUser() : null
+  );
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
   const [globalSearch, setGlobalSearch] = useState('');
+
+  useEffect(() => {
+    const onUnauthorized = () => setUser(null);
+    window.addEventListener('omnihub:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('omnihub:unauthorized', onUnauthorized);
+  }, []);
+
+  if (!user) {
+    return <LoginView onSuccess={(loggedUser) => setUser(loggedUser)} />;
+  }
 
   const renderModule = () => {
     switch (activeModule) {
@@ -62,10 +82,15 @@ export function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         <Header
           activeModule={activeModule}
+          user={user}
           searchQuery={globalSearch}
           onSearchChange={setGlobalSearch}
           onOpenSettings={() => setActiveModule('providers')}
           onOpenCases={() => setActiveModule('ai-cases')}
+          onLogout={() => {
+            clearAuthSession();
+            setUser(null);
+          }}
         />
 
         <main className="flex-1 overflow-y-auto px-6 py-5">

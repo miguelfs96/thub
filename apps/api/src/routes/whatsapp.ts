@@ -99,42 +99,59 @@ export async function whatsappRoutes(app: FastifyInstance) {
     }
   });
 
-  app.post('/whatsapp/waha/start', { preHandler: [app.requireAdmin] }, async () => {
+  app.post('/whatsapp/waha/start', { preHandler: [app.requireAdmin] }, async (_request, reply) => {
     const { baseUrl, apiKey, session } = getWahaConfig();
     try {
-      const res = await fetch(`${baseUrl}/api/sessions`, {
-        method: 'POST',
+      const checkRes = await fetch(`${baseUrl}/api/sessions/${session}`, {
         headers: wahaHeaders(apiKey),
-        body: JSON.stringify({
-          name: session,
-          start: true,
-          config: {
-            webhooks: [
-              {
-                url: process.env.WAHA_WEBHOOK_URL ?? 'http://api:3001/webhooks/waha',
-                events: ['message'],
-              },
-            ],
-          },
-        }),
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(5000),
       });
 
-      if (!res.ok) {
-        // Tenta iniciar sessão caso já exista
+      if (checkRes.status === 401) {
+        return reply.code(502).send({ ok: false, error: 'WAHA_API_KEY inválida.' });
+      }
+
+      if (checkRes.status === 404) {
+        const createRes = await fetch(`${baseUrl}/api/sessions`, {
+          method: 'POST',
+          headers: wahaHeaders(apiKey),
+          body: JSON.stringify({
+            name: session,
+            start: true,
+            config: {
+              webhooks: [
+                {
+                  url: process.env.WAHA_WEBHOOK_URL ?? 'http://api:3001/webhooks/waha',
+                  events: ['message'],
+                },
+              ],
+            },
+          }),
+          signal: AbortSignal.timeout(10_000),
+        });
+
+        if (!createRes.ok) {
+          const errText = await createRes.text();
+          return reply.code(502).send({ ok: false, error: `Falha ao criar sessão WAHA: ${errText}` });
+        }
+        return { ok: true, session };
+      }
+
+      const existing = (await checkRes.json()) as { status?: string };
+      if (existing.status === 'STOPPED' || existing.status === 'FAILED') {
         await fetch(`${baseUrl}/api/sessions/${session}/start`, {
           method: 'POST',
           headers: wahaHeaders(apiKey),
-          signal: AbortSignal.timeout(8000),
+          signal: AbortSignal.timeout(10_000),
         });
       }
 
-      return { ok: true, session };
+      return { ok: true, session, status: existing.status };
     } catch (err) {
-      return {
+      return reply.code(503).send({
         ok: false,
         error: err instanceof Error ? err.message : 'WAHA indisponível.',
-      };
+      });
     }
   });
 
@@ -142,14 +159,26 @@ export async function whatsappRoutes(app: FastifyInstance) {
     const { baseUrl, apiKey, session } = getWahaConfig();
     try {
       const res = await fetch(`${baseUrl}/api/${session}/auth/qr?format=image`, {
-        headers: wahaHeaders(apiKey),
+        headers: {
+          ...wahaHeaders(apiKey),
+          Accept: 'image/png, application/json',
+        },
         signal: AbortSignal.timeout(8000),
       });
       if (!res.ok) {
-        return reply.code(404).send({ error: 'QR Code não disponível no momento.' });
+        return reply.code(404).send({ error: 'QR Code ainda não disponível. Aguarde a inicialização.' });
+      }
+      const contentType = res.headers.get('content-type') ?? 'image/png';
+      if (contentType.includes('application/json')) {
+        const json = (await res.json()) as { mimetype?: string; data?: string };
+        if (json.data) {
+          return {
+            qrDataUrl: `data:${json.mimetype ?? 'image/png'};base64,${json.data}`,
+          };
+        }
+        return reply.code(404).send({ error: 'QR Code indisponível na resposta WAHA.' });
       }
       const buffer = Buffer.from(await res.arrayBuffer());
-      const contentType = res.headers.get('content-type') ?? 'image/png';
       return {
         qrDataUrl: `data:${contentType};base64,${buffer.toString('base64')}`,
       };

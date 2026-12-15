@@ -1,50 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   QrCode,
   ShieldCheck,
   RefreshCw,
   CheckCircle2,
   Power,
-  Smartphone,
   Building2,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
-import { apiFetch, getAuthToken } from '../../lib/api';
+import { apiFetch } from '../../lib/api';
 
 type WhatsappMode = 'waha' | 'meta_cloud';
-type WahaStatus = 'WORKING' | 'SCAN_QR_CODE' | 'STARTING' | 'STOPPED' | 'OFFLINE';
-
-// QR Code SVG ilustrativo para preview offline quando o container WAHA ainda não está rodando
-function PlaceholderQrSvg() {
-  return (
-    <svg viewBox="0 0 120 120" className="h-44 w-44 text-[#111827]" fill="currentColor">
-      <rect x="8" y="8" width="32" height="32" rx="4" fill="none" stroke="currentColor" strokeWidth="6" />
-      <rect x="17" y="17" width="14" height="14" rx="2" />
-      <rect x="80" y="8" width="32" height="32" rx="4" fill="none" stroke="currentColor" strokeWidth="6" />
-      <rect x="89" y="17" width="14" height="14" rx="2" />
-      <rect x="8" y="80" width="32" height="32" rx="4" fill="none" stroke="currentColor" strokeWidth="6" />
-      <rect x="17" y="89" width="14" height="14" rx="2" />
-      <rect x="52" y="12" width="8" height="8" />
-      <rect x="64" y="20" width="8" height="8" />
-      <rect x="52" y="32" width="16" height="8" />
-      <rect x="12" y="52" width="12" height="8" />
-      <rect x="32" y="52" width="12" height="12" />
-      <rect x="52" y="52" width="16" height="16" rx="2" fill="#4F6BFF" />
-      <rect x="76" y="52" width="12" height="8" />
-      <rect x="96" y="52" width="12" height="16" />
-      <rect x="52" y="76" width="8" height="16" />
-      <rect x="68" y="80" width="16" height="8" />
-      <rect x="92" y="76" width="16" height="12" />
-      <rect x="64" y="96" width="12" height="12" />
-      <rect x="88" y="96" width="20" height="12" />
-    </svg>
-  );
-}
+type WahaStatus = 'WORKING' | 'SCAN_QR_CODE' | 'STARTING' | 'STOPPED' | 'FAILED' | 'OFFLINE';
 
 export function ChannelsView() {
   const [mode, setMode] = useState<WhatsappMode>('waha');
-  const [wahaStatus, setWahaStatus] = useState<WahaStatus>('SCAN_QR_CODE');
+  const [wahaStatus, setWahaStatus] = useState<WahaStatus>('STOPPED');
+  const [connectedPhone, setConnectedPhone] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  const [loadingQr, setLoadingQr] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Campos API Oficial Meta
   const [phoneNumberId, setPhoneNumberId] = useState('');
@@ -52,66 +28,101 @@ export function ChannelsView() {
   const [verifyToken, setVerifyToken] = useState('omnihub_meta_verify_token');
   const [metaSaved, setMetaSaved] = useState(false);
 
-  async function refreshWahaStatus() {
-    if (!getAuthToken()) return;
+  const fetchQr = useCallback(async () => {
     try {
-      const res = await apiFetch<{ status: WahaStatus }>('/whatsapp/waha/status');
-      setWahaStatus(res.status);
-      if (res.status === 'SCAN_QR_CODE') {
-        void fetchQr();
-      }
+      const res = await apiFetch<{ qrDataUrl: string }>('/whatsapp/waha/qr');
+      setQrDataUrl(res.qrDataUrl);
+      setErrorMsg(null);
     } catch {
-      setWahaStatus('OFFLINE');
+      // Ainda inicializando ou aguardando QR
     }
-  }
+  }, []);
 
-  async function fetchQr() {
-    setLoadingQr(true);
-    if (getAuthToken()) {
-      try {
-        const res = await apiFetch<{ qrDataUrl: string }>('/whatsapp/waha/qr');
-        setQrDataUrl(res.qrDataUrl);
-      } catch {
-        setQrDataUrl(null);
+  const refreshWahaStatus = useCallback(async () => {
+    try {
+      const res = await apiFetch<{
+        status: WahaStatus;
+        connected: boolean;
+        me?: { id?: string; pushName?: string };
+      }>('/whatsapp/waha/status');
+      setWahaStatus(res.status);
+      if (res.me?.id) {
+        setConnectedPhone(res.me.pushName ? `${res.me.pushName} (${res.me.id})` : res.me.id);
+      } else {
+        setConnectedPhone(null);
       }
+
+      if (res.status === 'SCAN_QR_CODE') {
+        await fetchQr();
+      } else if (res.status === 'WORKING') {
+        setQrDataUrl(null);
+        setErrorMsg(null);
+      }
+    } catch (err) {
+      setWahaStatus('OFFLINE');
+      setErrorMsg(err instanceof Error ? err.message : 'Erro ao consultar status do WAHA.');
     }
-    setLoadingQr(false);
-  }
+  }, [fetchQr]);
 
   useEffect(() => {
-    if (!getAuthToken()) return;
     apiFetch<{ provider: WhatsappMode }>('/whatsapp/config')
       .then((res) => setMode(res.provider))
       .catch(() => {});
     void refreshWahaStatus();
-  }, []);
+  }, [refreshWahaStatus]);
+
+  // Polling automático enquanto estiver iniciando ou aguardando leitura do QR Code
+  useEffect(() => {
+    if (mode !== 'waha') return;
+    if (wahaStatus !== 'STARTING' && wahaStatus !== 'SCAN_QR_CODE') return;
+
+    const timer = setInterval(() => {
+      void refreshWahaStatus();
+    }, 3000);
+
+    return () => clearInterval(timer);
+  }, [mode, wahaStatus, refreshWahaStatus]);
 
   async function handleSelectMode(nextMode: WhatsappMode) {
     setMode(nextMode);
-    if (getAuthToken()) {
+    setErrorMsg(null);
+    try {
       await apiFetch('/whatsapp/config', {
         method: 'POST',
         body: JSON.stringify({ provider: nextMode }),
-      }).catch(() => {});
+      });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erro ao alterar modo.');
     }
   }
 
   async function handleStartWaha() {
+    setLoading(true);
+    setErrorMsg(null);
     setWahaStatus('STARTING');
-    if (getAuthToken()) {
-      await apiFetch('/whatsapp/waha/start', { method: 'POST', body: '{}' }).catch(() => {});
+    try {
+      await apiFetch('/whatsapp/waha/start', { method: 'POST', body: '{}' });
       await refreshWahaStatus();
-      return;
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Falha ao iniciar sessão WAHA.');
+    } finally {
+      setLoading(false);
     }
-    setTimeout(() => setWahaStatus('SCAN_QR_CODE'), 400);
   }
 
   async function handleLogoutWaha() {
-    if (getAuthToken()) {
-      await apiFetch('/whatsapp/waha/logout', { method: 'POST', body: '{}' }).catch(() => {});
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      await apiFetch('/whatsapp/waha/logout', { method: 'POST', body: '{}' });
+      setQrDataUrl(null);
+      setConnectedPhone(null);
+      setWahaStatus('STOPPED');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erro ao desconectar sessão.');
+    } finally {
+      setLoading(false);
     }
-    setQrDataUrl(null);
-    setWahaStatus('STOPPED');
   }
 
   return (
@@ -187,6 +198,13 @@ export function ChannelsView() {
         </button>
       </div>
 
+      {errorMsg && (
+        <div className="flex items-center gap-2 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[13px] font-medium text-[#DC2626]">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
       {/* Painel WAHA QR Code */}
       {mode === 'waha' ? (
         <div className="grid grid-cols-1 gap-5 rounded-2xl border border-[#ECEEF2] bg-white p-6 lg:grid-cols-12">
@@ -197,51 +215,64 @@ export function ChannelsView() {
                 <div className="mt-3 text-[16px] font-bold text-[#111827]">
                   WhatsApp Conectado!
                 </div>
+                {connectedPhone && (
+                  <div className="mt-1 text-[12.5px] font-semibold text-[#4F6BFF]">
+                    {connectedPhone}
+                  </div>
+                )}
                 <p className="mt-1 text-[12.5px] text-[#6B7280]">
                   Sessão WAHA ativa e recebendo mensagens em tempo real.
                 </p>
               </div>
             ) : qrDataUrl ? (
-              <img
-                src={qrDataUrl}
-                alt="QR Code WAHA WhatsApp"
-                className="h-48 w-48 rounded-xl border border-[#E5E7EB] bg-white p-2"
-              />
-            ) : (
               <div className="flex flex-col items-center">
-                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-3 shadow-xs">
-                  <PlaceholderQrSvg />
-                </div>
-                <span className="mt-2.5 text-[11.5px] font-medium text-[#6B7280]">
-                  {wahaStatus === 'OFFLINE'
-                    ? 'Suba o container Docker WAHA para gerar o QR real'
-                    : 'Escaneie no WhatsApp > Aparelhos Conectados'}
+                <img
+                  src={qrDataUrl}
+                  alt="QR Code WAHA WhatsApp"
+                  className="h-52 w-52 rounded-2xl border border-[#E5E7EB] bg-white p-2 shadow-xs"
+                />
+                <span className="mt-2.5 text-[12px] font-medium text-[#4B5563]">
+                  Escaneie no WhatsApp &gt; Aparelhos Conectados
                 </span>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center py-8 text-center">
+                {wahaStatus === 'STARTING' || loading ? (
+                  <>
+                    <Loader2 className="h-10 w-10 animate-spin text-[#4F6BFF]" />
+                    <span className="mt-3 text-[13px] font-semibold text-[#111827]">
+                      Iniciando sessão WAHA e gerando QR Code...
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <QrCode className="h-12 w-12 text-[#9CA3AF]" />
+                    <span className="mt-3 text-[13px] font-semibold text-[#374151]">
+                      Sessão ainda não iniciada ({wahaStatus})
+                    </span>
+                    <span className="mt-1 text-[12px] text-[#6B7280]">
+                      Clique abaixo para iniciar a sessão e gerar o QR Code.
+                    </span>
+                  </>
+                )}
               </div>
             )}
 
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
+                disabled={loading}
                 onClick={() => void handleStartWaha()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F6BFF] px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F6BFF] px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6] disabled:opacity-60"
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${loadingQr ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
                 {wahaStatus === 'WORKING' ? 'Atualizar Status' : 'Gerar / Atualizar QR'}
               </button>
 
-              {wahaStatus !== 'WORKING' ? (
+              {wahaStatus === 'WORKING' && (
                 <button
                   type="button"
-                  onClick={() => setWahaStatus('WORKING')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-[12px] font-semibold text-[#374151] hover:bg-[#F3F4F6]"
-                >
-                  <Smartphone className="h-3.5 w-3.5 text-[#16A34A]" />
-                  Simular Conectado
-                </button>
-              ) : (
-                <button
-                  type="button"
+                  disabled={loading}
                   onClick={() => void handleLogoutWaha()}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[12px] font-semibold text-[#DC2626]"
                 >
@@ -255,13 +286,15 @@ export function ChannelsView() {
           <div className="space-y-4 lg:col-span-7">
             <div className="flex items-center justify-between">
               <h2 className="text-[16px] font-bold text-[#111827]">
-                Como funciona a integração WAHA
+                Status da Integração WAHA
               </h2>
               <span
                 className={`rounded-full px-3 py-1 text-[11.5px] font-semibold ${
                   wahaStatus === 'WORKING'
                     ? 'bg-[#DCFCE7] text-[#15803D]'
-                    : 'bg-[#EEF2FF] text-[#4F6BFF]'
+                    : wahaStatus === 'OFFLINE' || wahaStatus === 'FAILED'
+                      ? 'bg-[#FEE2E2] text-[#DC2626]'
+                      : 'bg-[#EEF2FF] text-[#4F6BFF]'
                 }`}
               >
                 Status: {wahaStatus}
@@ -270,17 +303,15 @@ export function ChannelsView() {
 
             <div className="space-y-2.5 text-[13px] text-[#4B5563]">
               <p>
-                1. O serviço <code className="rounded bg-[#F3F4F6] px-1.5 py-0.5 font-mono text-[12px]">waha</code> já está configurado no{' '}
-                <code className="rounded bg-[#F3F4F6] px-1.5 py-0.5 font-mono text-[12px]">docker-compose.yml</code> com persistência de sessão em volume.
+                1. Clique em <strong>Gerar / Atualizar QR</strong> para iniciar a sessão no container{' '}
+                <code className="rounded bg-[#F3F4F6] px-1.5 py-0.5 font-mono text-[12px]">waha</code>.
               </p>
               <p>
-                2. Todas as mensagens recebidas são enviadas automaticamente para{' '}
-                <code className="rounded bg-[#F3F4F6] px-1.5 py-0.5 font-mono text-[12px]">POST /webhooks/waha</code>, passando pelo Motor de Roteamento, IA e bloqueio de casos.
+                2. O painel consulta automaticamente a cada 3 segundos até o QR Code aparecer e o aparelho conectar.
               </p>
               <p>
-                3. As respostas da IA e dos atendentes no Inbox são enviadas pelo{' '}
-                <code className="rounded bg-[#F3F4F6] px-1.5 py-0.5 font-mono text-[12px]">worker-outbound</code> via{' '}
-                <code className="rounded bg-[#F3F4F6] px-1.5 py-0.5 font-mono text-[12px]">POST /api/sendText</code>.
+                3. Todas as mensagens recebidas entram em{' '}
+                <code className="rounded bg-[#F3F4F6] px-1.5 py-0.5 font-mono text-[12px]">POST /webhooks/waha</code> e seguem para roteamento e IA.
               </p>
             </div>
           </div>

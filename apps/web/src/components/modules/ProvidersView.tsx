@@ -44,7 +44,9 @@ const INITIAL_PROVIDERS: ProviderItem[] = [
 ];
 
 export function ProvidersView() {
-  const [providers, setProviders] = useState<ProviderItem[]>(INITIAL_PROVIDERS);
+  const [providers, setProviders] = useState<ProviderItem[]>(() =>
+    getAuthToken() ? [] : INITIAL_PROVIDERS
+  );
   const [testingId, setTestingId] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<
     Record<string, { ok: boolean; message: string; latencyMs?: number }>
@@ -61,7 +63,7 @@ export function ProvidersView() {
     if (!getAuthToken()) return;
     apiFetch<{ providers: ProviderItem[] }>('/providers')
       .then((res) => {
-        if (res.providers?.length) setProviders(res.providers);
+        setProviders(res.providers ?? []);
       })
       .catch(() => {});
   }, []);

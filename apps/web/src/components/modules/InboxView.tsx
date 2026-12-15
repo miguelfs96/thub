@@ -44,28 +44,59 @@ function getInitials(name: string): string {
 }
 
 export function InboxView({ globalSearch, onNavigateToCases }: InboxViewProps) {
-  const [conversations, setConversations] = useState<InboxConversation[]>(INITIAL_INBOX_CONVERSATIONS);
-  const [selectedId, setSelectedId] = useState<string>(INITIAL_INBOX_CONVERSATIONS[0].id);
+  const [conversations, setConversations] = useState<InboxConversation[]>(() =>
+    getAuthToken() ? [] : INITIAL_INBOX_CONVERSATIONS
+  );
+  const [selectedId, setSelectedId] = useState<string>(
+    () => (getAuthToken() ? '' : INITIAL_INBOX_CONVERSATIONS[0].id)
+  );
   const [filterTab, setFilterTab] = useState<FilterTab>('ALL');
   const [localSearch, setLocalSearch] = useState('');
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
 
-  // Carrega conversas reais da API se houver token JWT autenticado
+  // Carrega conversas reais da API
   useEffect(() => {
     if (!getAuthToken()) return;
 
     apiFetch<{ conversations: InboxConversation[] }>('/conversations')
       .then((res) => {
-        if (res.conversations?.length) {
-          setConversations(res.conversations);
-          setSelectedId(res.conversations[0].id);
+        const list = (res.conversations ?? []).map((c) => ({
+          ...c,
+          messages: c.messages ?? [],
+          last_message_preview: c.last_message_preview ?? '',
+          unread_count: c.unread_count ?? 0,
+        }));
+        setConversations(list);
+        if (list.length > 0) {
+          setSelectedId(list[0].id);
         }
       })
-      .catch(() => {
-        // Mantém fallback local caso a API/banco não esteja rodando
-      });
+      .catch(() => {});
   }, []);
+
+  // Carrega mensagens da conversa selecionada na API
+  useEffect(() => {
+    if (!getAuthToken() || !selectedId) return;
+
+    apiFetch<{ messages: InboxConversation['messages'] }>(`/conversations/${selectedId}/messages`)
+      .then((res) => {
+        const msgs = res.messages ?? [];
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === selectedId
+              ? {
+                  ...c,
+                  messages: msgs,
+                  last_message_preview:
+                    msgs.length > 0 ? msgs[msgs.length - 1].content : c.last_message_preview,
+                }
+              : c
+          )
+        );
+      })
+      .catch(() => {});
+  }, [selectedId]);
 
   const filteredConversations = useMemo(() => {
     const q = (localSearch || globalSearch).trim().toLowerCase();

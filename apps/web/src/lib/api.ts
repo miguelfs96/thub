@@ -26,10 +26,37 @@ export interface InboxConversation {
   messages: InboxMessage[];
 }
 
+export interface AuthUserInfo {
+  id: string;
+  email: string;
+  name: string;
+  role: 'ADMIN' | 'AGENT';
+}
+
 const API_BASE = '/api';
 
 export function getAuthToken(): string | null {
   return localStorage.getItem('omnihub_token');
+}
+
+export function getAuthUser(): AuthUserInfo | null {
+  const raw = localStorage.getItem('omnihub_user');
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as AuthUserInfo;
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthSession(token: string, user: AuthUserInfo): void {
+  localStorage.setItem('omnihub_token', token);
+  localStorage.setItem('omnihub_user', JSON.stringify(user));
+}
+
+export function clearAuthSession(): void {
+  localStorage.removeItem('omnihub_token');
+  localStorage.removeItem('omnihub_user');
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
@@ -43,8 +70,15 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     },
   });
 
+  if (res.status === 401) {
+    clearAuthSession();
+    window.dispatchEvent(new Event('omnihub:unauthorized'));
+  }
+
   if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
+    const errBody = await res.json().catch(() => ({}));
+    const msg = (errBody as { error?: string }).error ?? `HTTP ${res.status}`;
+    throw new Error(msg);
   }
   return res.json() as Promise<T>;
 }

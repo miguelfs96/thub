@@ -34,8 +34,12 @@ const STATUS_META: Record<AiCaseStatus, { label: string; badge: string }> = {
 };
 
 export function AiCasesView({ globalSearch, onOpenInbox }: AiCasesViewProps) {
-  const [cases, setCases] = useState<AiCaseItem[]>(INITIAL_AI_CASES);
-  const [selectedId, setSelectedId] = useState<string>(INITIAL_AI_CASES[0].id);
+  const [cases, setCases] = useState<AiCaseItem[]>(() =>
+    getAuthToken() ? [] : INITIAL_AI_CASES
+  );
+  const [selectedId, setSelectedId] = useState<string>(
+    () => (getAuthToken() ? '' : INITIAL_AI_CASES[0].id)
+  );
   const [filter, setFilter] = useState<'open' | 'resolved'>('open');
   const [instruction, setInstruction] = useState('');
   const [saveToRag, setSaveToRag] = useState(false);
@@ -45,9 +49,10 @@ export function AiCasesView({ globalSearch, onOpenInbox }: AiCasesViewProps) {
     if (!getAuthToken()) return;
     apiFetch<{ cases: AiCaseItem[] }>('/cases')
       .then((res) => {
-        if (res.cases?.length) {
-          setCases(res.cases);
-          setSelectedId(res.cases[0].id);
+        const list = res.cases ?? [];
+        setCases(list);
+        if (list.length > 0) {
+          setSelectedId(list[0].id);
         }
       })
       .catch(() => {});
