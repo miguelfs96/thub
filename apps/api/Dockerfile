@@ -28,4 +28,4 @@ COPY --from=builder /app/apps/api/dist ./apps/api/dist
 COPY --from=builder /app/apps/api/package.json ./apps/api/
 
 EXPOSE 3001
-CMD ["node", "apps/api/dist/index.js"]
+CMD ["sh", "-c", "node packages/db/dist/migrate.js && node packages/db/dist/seed.js && node apps/api/dist/index.js"]

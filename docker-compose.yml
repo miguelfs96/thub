@@ -19,8 +19,6 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-omnihub}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-omnihub_secret_pass}
       POSTGRES_DB: ${POSTGRES_DB:-omnihub_db}
-    ports:
-      - "5432:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -34,8 +32,6 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    ports:
-      - "6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -54,8 +50,6 @@ services:
       WHATSAPP_DEFAULT_ENGINE: WEBJS
       WHATSAPP_HOOK_URL: http://api:3001/webhooks/waha
       WHATSAPP_HOOK_EVENTS: message
-    ports:
-      - "3000:3000"
     volumes:
       - waha_data:/app/.sessions
     networks:
@@ -67,8 +61,6 @@ services:
       dockerfile: apps/api/Dockerfile
     restart: unless-stopped
     env_file: .env
-    ports:
-      - "3001:3001"
     depends_on:
       postgres:
         condition: service_healthy
@@ -139,8 +131,6 @@ services:
       dockerfile: apps/web/Dockerfile
     restart: unless-stopped
     env_file: .env
-    ports:
-      - "5173:80"
     depends_on:
       - api
     networks:

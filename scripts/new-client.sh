@@ -8,7 +8,7 @@ set -euo pipefail
 
 CLIENT_SLUG="${1:-}"
 APP_DOMAIN="${2:-localhost}"
-HTTP_PORT="${3:-80}"
+PROXY_PORT="${3:-8080}"
 
 if [[ -z "$CLIENT_SLUG" ]]; then
   echo "Uso: $0 <slug-cliente> [dominio] [porta-http]"
@@ -30,6 +30,7 @@ cat > "${TARGET_DIR}/.env" <<EOF
 CLIENT_SLUG=${CLIENT_SLUG}
 NODE_ENV=production
 APP_DOMAIN=${APP_DOMAIN}
+PROXY_PORT=${PROXY_PORT}
 PORT_API=3001
 PORT_WEB=5173
 
@@ -57,8 +58,8 @@ EOF
 
 cd "${TARGET_DIR}"
 docker compose up -d --build
-docker compose exec -T api npm run db:migrate --workspace=@omnihub/db
-docker compose exec -T api npm run db:seed --workspace=@omnihub/db
+docker compose exec -T api node packages/db/dist/migrate.js
+docker compose exec -T api node packages/db/dist/seed.js
 
 echo "[OmniHub] Instância '${CLIENT_SLUG}' provisionada com sucesso!"
-echo "[OmniHub] Acesse: http://${APP_DOMAIN}:${HTTP_PORT}"
+echo "[OmniHub] Acesse: http://${APP_DOMAIN}:${PROXY_PORT}"
