@@ -19,6 +19,8 @@ import { NAV_ITEMS, type ModuleId } from '../../types/navigation';
 interface SidebarProps {
   activeModule: ModuleId;
   onSelectModule: (id: ModuleId) => void;
+  inboxCount?: number;
+  casesCount?: number;
 }
 
 const ICONS: Record<ModuleId, React.ComponentType<{ className?: string }>> = {
@@ -38,13 +40,28 @@ const ICONS: Record<ModuleId, React.ComponentType<{ className?: string }>> = {
 const MENU_IDS: ModuleId[] = ['dashboard', 'inbox', 'ai-cases', 'agents', 'routers', 'followups'];
 const STUDIO_IDS: ModuleId[] = ['channels', 'tools', 'knowledge', 'team', 'providers'];
 
-export function Sidebar({ activeModule, onSelectModule }: SidebarProps) {
+export function Sidebar({
+  activeModule,
+  onSelectModule,
+  inboxCount = 0,
+  casesCount = 0,
+}: SidebarProps) {
   const menuItems = NAV_ITEMS.filter((item) => MENU_IDS.includes(item.id));
   const studioItems = NAV_ITEMS.filter((item) => STUDIO_IDS.includes(item.id));
 
   const renderItem = (item: (typeof NAV_ITEMS)[number]) => {
     const Icon = ICONS[item.id];
     const isActive = activeModule === item.id;
+    const dynamicBadge =
+      item.id === 'inbox'
+        ? inboxCount > 0
+          ? inboxCount
+          : undefined
+        : item.id === 'ai-cases'
+          ? casesCount > 0
+            ? casesCount
+            : undefined
+          : item.badge;
 
     return (
       <button
@@ -66,7 +83,7 @@ export function Sidebar({ activeModule, onSelectModule }: SidebarProps) {
           <span>{item.label}</span>
         </span>
 
-        {item.badge !== undefined && (
+        {dynamicBadge !== undefined && (
           <span
             className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
               isActive
@@ -76,7 +93,7 @@ export function Sidebar({ activeModule, onSelectModule }: SidebarProps) {
                   : 'bg-[#E5E7EB]/80 text-[#4B5563]'
             }`}
           >
-            {item.badge}
+            {dynamicBadge}
           </span>
         )}
       </button>

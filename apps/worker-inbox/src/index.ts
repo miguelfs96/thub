@@ -84,7 +84,25 @@ const worker = new Worker<InboxEventJob>(
         );
       }
 
-      // 3. Salvar mensagem recebida
+      // 3. Salvar mensagem recebida (deduplicando por external_message_id)
+      if (data.externalMessageId) {
+        const existingMsg = await client.query<{ id: string }>(
+          `SELECT id FROM messages
+           WHERE conversation_id = $1 AND external_message_id = $2
+           LIMIT 1`,
+          [conversation.id, data.externalMessageId]
+        );
+        if (existingMsg.rows[0]) {
+          return {
+            conversationId: conversation.id,
+            status: conversation.status,
+            agentId: conversation.current_agent_id,
+            messageId: existingMsg.rows[0].id,
+            duplicated: true,
+          };
+        }
+      }
+
       const { rows: savedMsgs } = await client.query<{ id: string }>(
         `INSERT INTO messages (conversation_id, sender_type, external_message_id, content, media_url)
          VALUES ($1, 'contact', $2, $3, $4)
@@ -105,8 +123,13 @@ const worker = new Worker<InboxEventJob>(
         status: conversation.status,
         agentId: conversation.current_agent_id,
         messageId: savedMsgs[0].id,
+        duplicated: false,
       };
     });
+
+    if (result.duplicated) {
+      return;
+    }
 
     // 5. Notificar painel em tempo real
     await publisher.publish(

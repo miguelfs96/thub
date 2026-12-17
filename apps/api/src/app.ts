@@ -16,6 +16,7 @@ import { conversationRoutes } from './routes/conversations.js';
 import { webhookRoutes } from './routes/webhooks.js';
 import { eventRoutes } from './routes/events.js';
 import { whatsappRoutes } from './routes/whatsapp.js';
+import { dashboardRoutes } from './routes/dashboard.js';
 
 export interface BuildAppOptions {
   logger?: boolean;
@@ -64,6 +65,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   await app.register(webhookRoutes);
   await app.register(eventRoutes);
   await app.register(whatsappRoutes);
+  await app.register(dashboardRoutes);
 
   return app;
 }

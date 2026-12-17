@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   Plus,
@@ -14,12 +14,39 @@ import {
   Wrench,
   Sparkles,
 } from 'lucide-react';
-import { RECENT_CONVERSATIONS, type TableStatus } from '../../data/mockDashboard';
+import type { ConversationStatus } from '@omnihub/shared';
+import { apiFetch, getAuthToken } from '../../lib/api';
 import type { ModuleId } from '../../types/navigation';
 
 interface DashboardViewProps {
   globalSearch: string;
+  realtimeTick?: number;
   onNavigate: (module: ModuleId) => void;
+}
+
+interface DashboardSummaryResponse {
+  counts: {
+    ai_active: number;
+    human_assigned: number;
+    waiting_human: number;
+    ai_paused_case: number;
+    closed: number;
+    total_conversations: number;
+    open_cases: number;
+    total_messages: number;
+    active_inbox: number;
+  };
+  recentConversations: Array<{
+    id: string;
+    channel: 'whatsapp' | 'instagram' | 'messenger';
+    status: ConversationStatus;
+    last_message_at: string;
+    contact_name: string | null;
+    contact_phone: string | null;
+    agent_name: string | null;
+    queue_name: string | null;
+    assigned_user_name: string | null;
+  }>;
 }
 
 const YEAR_VOLUME = [
@@ -72,36 +99,68 @@ const RECENT_ACTIVITY = [
   },
 ];
 
-const STATUS_BADGE: Record<TableStatus, string> = {
-  'IA Ativa': 'bg-[#DCFCE7] text-[#15803D]',
-  'Pausado (Caso)': 'bg-[#FEE2E2] text-[#B91C1C]',
-  Aguardando: 'bg-[#F3F4F6] text-[#4B5563]',
-  Humano: 'bg-[#EEF2FF] text-[#4F6BFF]',
+const STATUS_BADGE: Record<ConversationStatus, { label: string; className: string }> = {
+  ai_active: { label: 'IA Ativa', className: 'bg-[#DCFCE7] text-[#15803D]' },
+  ai_paused_case: { label: 'Pausado (Caso)', className: 'bg-[#FEE2E2] text-[#B91C1C]' },
+  waiting_human: { label: 'Aguardando', className: 'bg-[#F3F4F6] text-[#4B5563]' },
+  human_assigned: { label: 'Humano', className: 'bg-[#EEF2FF] text-[#4F6BFF]' },
+  closed: { label: 'Encerrada', className: 'bg-[#E5E7EB] text-[#4B5563]' },
 };
 
-const CHANNEL_DOT: Record<'whatsapp' | 'instagram' | 'messenger', string> = {
-  whatsapp: 'bg-[#22C55E]',
-  instagram: 'bg-[#4F6BFF]',
-  messenger: 'bg-[#64748B]',
+const CHANNEL_INFO: Record<'whatsapp' | 'instagram' | 'messenger', { label: string; dot: string }> = {
+  whatsapp: { label: 'WhatsApp', dot: 'bg-[#22C55E]' },
+  instagram: { label: 'Instagram', dot: 'bg-[#4F6BFF]' },
+  messenger: { label: 'Messenger', dot: 'bg-[#64748B]' },
 };
 
-export function DashboardView({ globalSearch, onNavigate }: DashboardViewProps) {
-  const [statusFilter, setStatusFilter] = useState<'ALL' | TableStatus>('ALL');
+export function DashboardView({ globalSearch, realtimeTick = 0, onNavigate }: DashboardViewProps) {
+  const [statusFilter, setStatusFilter] = useState<'ALL' | ConversationStatus>('ALL');
   const [localSearch, setLocalSearch] = useState('');
   const [hoveredMonth, setHoveredMonth] = useState<string | null>('Abr');
+  const [summary, setSummary] = useState<DashboardSummaryResponse>({
+    counts: {
+      ai_active: 0,
+      human_assigned: 0,
+      waiting_human: 0,
+      ai_paused_case: 0,
+      closed: 0,
+      total_conversations: 0,
+      open_cases: 0,
+      total_messages: 0,
+      active_inbox: 0,
+    },
+    recentConversations: [],
+  });
+
+  useEffect(() => {
+    if (!getAuthToken()) return;
+    apiFetch<DashboardSummaryResponse>('/dashboard/summary')
+      .then((res) => setSummary(res))
+      .catch(() => {});
+  }, [realtimeTick]);
 
   const filteredRows = useMemo(() => {
     const q = (localSearch || globalSearch).trim().toLowerCase();
-    return RECENT_CONVERSATIONS.filter((row) => {
-      const matchesStatus = statusFilter === 'ALL' || row.status === statusFilter;
-      const matchesQuery =
-        !q ||
-        row.contactName.toLowerCase().includes(q) ||
-        row.agentOrQueue.toLowerCase().includes(q) ||
-        row.channelLabel.toLowerCase().includes(q);
-      return matchesStatus && matchesQuery;
-    }).slice(0, 6);
-  }, [globalSearch, localSearch, statusFilter]);
+    return summary.recentConversations
+      .filter((row) => {
+        const matchesStatus = statusFilter === 'ALL' || row.status === statusFilter;
+        const contact = (row.contact_name ?? row.contact_phone ?? '').toLowerCase();
+        const agentOrQueue = (row.agent_name ?? row.assigned_user_name ?? row.queue_name ?? '').toLowerCase();
+        const matchesQuery =
+          !q ||
+          contact.includes(q) ||
+          agentOrQueue.includes(q) ||
+          row.channel.toLowerCase().includes(q);
+        return matchesStatus && matchesQuery;
+      })
+      .slice(0, 6);
+  }, [summary.recentConversations, globalSearch, localSearch, statusFilter]);
+
+  const humanCount = summary.counts.human_assigned + summary.counts.waiting_human;
+  const resolutionRate =
+    summary.counts.total_conversations > 0
+      ? Math.round((summary.counts.ai_active / summary.counts.total_conversations) * 1000) / 10
+      : 0;
 
   const maxVal = 1000;
 
@@ -146,12 +205,12 @@ export function DashboardView({ globalSearch, onNavigate }: DashboardViewProps) 
                 </span>
               </div>
               <div className="mt-2.5 text-[28px] font-bold tracking-tight text-[#111827] tabular-nums">
-                93
+                {summary.counts.ai_active}
               </div>
               <div className="mt-2 flex items-center justify-between text-[11.5px]">
-                <span className="text-[#9CA3AF]">Desde ontem</span>
+                <span className="text-[#9CA3AF]">Conversas ativas</span>
                 <span className="inline-flex items-center gap-0.5 font-semibold text-[#16A34A] tabular-nums">
-                  <ArrowUpRight className="h-3.5 w-3.5" /> 12.4%
+                  <ArrowUpRight className="h-3.5 w-3.5" /> Tempo real
                 </span>
               </div>
             </div>
@@ -166,12 +225,12 @@ export function DashboardView({ globalSearch, onNavigate }: DashboardViewProps) 
                 </span>
               </div>
               <div className="mt-2.5 text-[28px] font-bold tracking-tight text-[#111827] tabular-nums">
-                16
+                {humanCount}
               </div>
               <div className="mt-2 flex items-center justify-between text-[11.5px]">
-                <span className="text-[#9CA3AF]">Desde ontem</span>
-                <span className="inline-flex items-center gap-0.5 font-semibold text-[#16A34A] tabular-nums">
-                  <ArrowUpRight className="h-3.5 w-3.5" /> 4.2%
+                <span className="text-[#9CA3AF]">Em fila / atribuídas</span>
+                <span className="inline-flex items-center gap-0.5 font-semibold text-[#4F6BFF] tabular-nums">
+                  <ArrowUpRight className="h-3.5 w-3.5" /> Inbox
                 </span>
               </div>
             </div>
@@ -189,12 +248,12 @@ export function DashboardView({ globalSearch, onNavigate }: DashboardViewProps) 
                 </span>
               </div>
               <div className="mt-2.5 text-[28px] font-bold tracking-tight text-[#111827] tabular-nums">
-                3
+                {summary.counts.open_cases}
               </div>
               <div className="mt-2 flex items-center justify-between text-[11.5px]">
-                <span className="text-[#9CA3AF]">Desde ontem</span>
+                <span className="text-[#9CA3AF]">Aguardando revisão</span>
                 <span className="inline-flex items-center gap-0.5 font-semibold text-[#DC2626] tabular-nums">
-                  <ArrowDownRight className="h-3.5 w-3.5" /> 2.1%
+                  <ArrowDownRight className="h-3.5 w-3.5" /> Casos
                 </span>
               </div>
             </div>
@@ -205,14 +264,14 @@ export function DashboardView({ globalSearch, onNavigate }: DashboardViewProps) 
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="text-[13px] font-medium text-[#6B7280]">
-                  Atendimentos, últimos 12 meses
+                  Total de mensagens processadas
                 </div>
                 <div className="mt-1 flex items-baseline gap-2.5">
                   <span className="text-[28px] font-bold tracking-tight text-[#111827] tabular-nums">
-                    12.480
+                    {summary.counts.total_messages}
                   </span>
                   <span className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-[#16A34A] tabular-nums">
-                    <ArrowUpRight className="h-3.5 w-3.5" /> 8.4%
+                    <ArrowUpRight className="h-3.5 w-3.5" /> {summary.counts.total_conversations} conversas
                   </span>
                 </div>
               </div>
@@ -313,14 +372,14 @@ export function DashboardView({ globalSearch, onNavigate }: DashboardViewProps) 
                   <select
                     aria-label="Filtrar status"
                     value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value as 'ALL' | TableStatus)}
+                    onChange={(e) => setStatusFilter(e.target.value as 'ALL' | ConversationStatus)}
                     className="h-8 cursor-pointer appearance-none rounded-xl border border-[#E5E7EB] bg-white pr-6 pl-8 text-[12px] font-semibold text-[#374151] focus:border-[#4F6BFF] focus:outline-none"
                   >
                     <option value="ALL">Filtrar</option>
-                    <option value="IA Ativa">IA Ativa</option>
-                    <option value="Pausado (Caso)">Pausado (Caso)</option>
-                    <option value="Humano">Humano</option>
-                    <option value="Aguardando">Aguardando</option>
+                    <option value="ai_active">IA Ativa</option>
+                    <option value="ai_paused_case">Pausado (Caso)</option>
+                    <option value="human_assigned">Humano</option>
+                    <option value="waiting_human">Aguardando</option>
                   </select>
                 </div>
               </div>
@@ -331,45 +390,67 @@ export function DashboardView({ globalSearch, onNavigate }: DashboardViewProps) 
                 <thead>
                   <tr className="border-b border-[#F1F3F6] text-[11.5px] font-semibold text-[#9CA3AF]">
                     <th className="py-2.5 pr-3">Contato</th>
-                    <th className="px-3 py-2.5">Data &amp; Hora</th>
+                    <th className="px-3 py-2.5">Última Mensagem</th>
                     <th className="px-3 py-2.5">Canal</th>
                     <th className="px-3 py-2.5">Agente / Fila</th>
                     <th className="py-2.5 pl-3 text-right">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F3F4F6] text-[13px]">
-                  {filteredRows.map((row) => (
-                    <tr
-                      key={row.id}
-                      onClick={() => onNavigate('inbox')}
-                      className="cursor-pointer transition-colors hover:bg-[#F9FAFB]"
-                    >
-                      <td className="py-3 pr-3">
-                        <div className="font-semibold text-[#111827]">{row.contactName}</div>
-                        <div className="text-[11px] text-[#9CA3AF]">{row.contactCode}</div>
-                      </td>
-                      <td className="px-3 py-3 text-[12.5px] text-[#4B5563] tabular-nums">
-                        <div>{row.date}</div>
-                        <div className="text-[11px] text-[#9CA3AF]">{row.windowTime}</div>
-                      </td>
-                      <td className="px-3 py-3">
-                        <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#374151]">
-                          <span className={`h-2 w-2 rounded-full ${CHANNEL_DOT[row.channel]}`} />
-                          {row.channelLabel}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3 text-[12.5px] text-[#4B5563]">
-                        {row.agentOrQueue}
-                      </td>
-                      <td className="py-3 pl-3 text-right">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${STATUS_BADGE[row.status]}`}
-                        >
-                          {row.status}
-                        </span>
+                  {filteredRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-[13px] text-[#6B7280]">
+                        Nenhuma conversa registrada ainda.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    filteredRows.map((row) => {
+                      const statusMeta = STATUS_BADGE[row.status];
+                      const channelMeta = CHANNEL_INFO[row.channel];
+                      const dateStr = new Date(row.last_message_at).toLocaleString('pt-BR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      });
+
+                      return (
+                        <tr
+                          key={row.id}
+                          onClick={() => onNavigate('inbox')}
+                          className="cursor-pointer transition-colors hover:bg-[#F9FAFB]"
+                        >
+                          <td className="py-3 pr-3">
+                            <div className="font-semibold text-[#111827]">
+                              {row.contact_name ?? row.contact_phone ?? 'Contato'}
+                            </div>
+                            <div className="text-[11px] text-[#9CA3AF]">
+                              {row.contact_phone ?? row.id.slice(0, 8)}
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-[12.5px] text-[#4B5563] tabular-nums">
+                            {dateStr}
+                          </td>
+                          <td className="px-3 py-3">
+                            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#374151]">
+                              <span className={`h-2 w-2 rounded-full ${channelMeta.dot}`} />
+                              {channelMeta.label}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 text-[12.5px] text-[#4B5563]">
+                            {row.assigned_user_name ?? row.agent_name ?? row.queue_name ?? 'Triagem'}
+                          </td>
+                          <td className="py-3 pl-3 text-right">
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusMeta.className}`}
+                            >
+                              {statusMeta.label}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -400,7 +481,7 @@ export function DashboardView({ globalSearch, onNavigate }: DashboardViewProps) 
                 <Sparkles className="h-4 w-4 text-white/90" />
               </div>
               <div className="mt-2 text-[32px] font-bold tracking-tight tabular-nums">
-                84,6%
+                {resolutionRate}%
               </div>
               <div className="mt-5 flex items-end justify-between text-[12px]">
                 <div>

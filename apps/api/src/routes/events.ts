@@ -3,7 +3,18 @@ import { Redis } from 'ioredis';
 import { REALTIME_CHANNEL } from '@omnihub/shared';
 
 export async function eventRoutes(app: FastifyInstance) {
-  app.get('/events', { preHandler: [app.authenticate] }, async (request, reply) => {
+  app.get('/events', async (request, reply) => {
+    const queryToken = (request.query as { token?: string }).token;
+    try {
+      if (queryToken) {
+        app.jwt.verify(queryToken);
+      } else {
+        await request.jwtVerify();
+      }
+    } catch {
+      return reply.code(401).send({ error: 'Token inválido ou expirado.' });
+    }
+
     reply.raw.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',

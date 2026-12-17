@@ -15,6 +15,7 @@ import { INITIAL_INBOX_CONVERSATIONS } from '../../data/mockInbox';
 
 interface InboxViewProps {
   globalSearch: string;
+  realtimeTick?: number;
   onNavigateToCases: () => void;
 }
 
@@ -43,7 +44,7 @@ function getInitials(name: string): string {
     .join('');
 }
 
-export function InboxView({ globalSearch, onNavigateToCases }: InboxViewProps) {
+export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }: InboxViewProps) {
   const [conversations, setConversations] = useState<InboxConversation[]>(() =>
     getAuthToken() ? [] : INITIAL_INBOX_CONVERSATIONS
   );
@@ -55,33 +56,40 @@ export function InboxView({ globalSearch, onNavigateToCases }: InboxViewProps) {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
 
-  // Carrega conversas reais da API
+  // Carrega conversas reais da API (e recarrega automaticamente a cada evento SSE)
   useEffect(() => {
     if (!getAuthToken()) return;
 
     apiFetch<{ conversations: InboxConversation[] }>('/conversations')
       .then((res) => {
-        const list = (res.conversations ?? []).map((c) => ({
-          ...c,
-          messages: c.messages ?? [],
-          last_message_preview: c.last_message_preview ?? '',
-          unread_count: c.unread_count ?? 0,
-        }));
-        setConversations(list);
-        if (list.length > 0) {
-          setSelectedId(list[0].id);
-        }
+        setConversations((prev) => {
+          const prevMap = new Map(prev.map((c) => [c.id, c]));
+          return (res.conversations ?? []).map((c) => ({
+            ...c,
+            messages: prevMap.get(c.id)?.messages ?? c.messages ?? [],
+            last_message_preview:
+              prevMap.get(c.id)?.last_message_preview ?? c.last_message_preview ?? '',
+            unread_count: c.unread_count ?? 0,
+          }));
+        });
+        setSelectedId((curr) => curr || res.conversations?.[0]?.id || '');
       })
       .catch(() => {});
-  }, []);
+  }, [realtimeTick]);
 
-  // Carrega mensagens da conversa selecionada na API
+  // Carrega mensagens da conversa selecionada na API (deduplicando por id)
   useEffect(() => {
     if (!getAuthToken() || !selectedId) return;
 
     apiFetch<{ messages: InboxConversation['messages'] }>(`/conversations/${selectedId}/messages`)
       .then((res) => {
-        const msgs = res.messages ?? [];
+        const seen = new Set<string>();
+        const msgs = (res.messages ?? []).filter((m) => {
+          if (seen.has(m.id)) return false;
+          seen.add(m.id);
+          return true;
+        });
+
         setConversations((prev) =>
           prev.map((c) =>
             c.id === selectedId
@@ -96,7 +104,7 @@ export function InboxView({ globalSearch, onNavigateToCases }: InboxViewProps) {
         );
       })
       .catch(() => {});
-  }, [selectedId]);
+  }, [selectedId, realtimeTick]);
 
   const filteredConversations = useMemo(() => {
     const q = (localSearch || globalSearch).trim().toLowerCase();
@@ -130,11 +138,12 @@ export function InboxView({ globalSearch, onNavigateToCases }: InboxViewProps) {
     setSending(true);
 
     const nowTime = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const tempId = `local-${Date.now()}`;
     const newMsg = {
-      id: `local-${Date.now()}`,
+      id: tempId,
       conversation_id: activeConversation.id,
       sender_type: 'human' as const,
-      sender_name: 'Davis Levin',
+      sender_name: 'Você',
       content: text,
       created_at: nowTime,
     };
@@ -145,7 +154,7 @@ export function InboxView({ globalSearch, onNavigateToCases }: InboxViewProps) {
           ? {
               ...c,
               status: 'human_assigned',
-              assigned_user_name: c.assigned_user_name ?? 'Davis Levin',
+              assigned_user_name: c.assigned_user_name ?? 'Atendente',
               last_message_preview: text,
               last_message_at: nowTime,
               unread_count: 0,
@@ -156,10 +165,26 @@ export function InboxView({ globalSearch, onNavigateToCases }: InboxViewProps) {
     );
 
     if (getAuthToken()) {
-      await apiFetch(`/conversations/${activeConversation.id}/messages`, {
-        method: 'POST',
-        body: JSON.stringify({ content: text }),
-      }).catch(() => {});
+      await apiFetch<{ message: InboxConversation['messages'][number] }>(
+        `/conversations/${activeConversation.id}/messages`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ content: text }),
+        }
+      )
+        .then((res) => {
+          if (!res.message) return;
+          setConversations((prev) =>
+            prev.map((c) => {
+              if (c.id !== activeConversation.id) return c;
+              const withoutTemp = c.messages.filter(
+                (m) => m.id !== tempId && m.id !== res.message.id
+              );
+              return { ...c, messages: [...withoutTemp, res.message] };
+            })
+          );
+        })
+        .catch(() => {});
     }
 
     setSending(false);

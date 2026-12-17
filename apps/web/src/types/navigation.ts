@@ -31,14 +31,12 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Inbox',
     breadcrumb: 'Atendimentos',
     description: 'Atendimento multiatendente omnichannel (WhatsApp, Instagram e Messenger).',
-    badge: 14,
   },
   {
     id: 'ai-cases',
     label: 'Casos da IA',
     breadcrumb: 'Escalonamentos',
     description: 'Fila de conversas pausadas pela IA aguardando orientação ou takeover humano.',
-    badge: 3,
   },
   {
     id: 'agents',
