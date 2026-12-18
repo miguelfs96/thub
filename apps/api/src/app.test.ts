@@ -115,9 +115,25 @@ test('normalizeWahaWebhookPayload extrai mensagem de entrada e ignora fromMe', (
 
   assert.ok(inbound);
   assert.equal(inbound.channel, 'whatsapp');
-  assert.equal(inbound.externalContactId, '5511988887777');
+  assert.equal(inbound.externalContactId, '5511988887777@c.us');
+  assert.equal(inbound.contactPhone, '5511988887777');
+  assert.equal(inbound.isGroup, false);
   assert.equal(inbound.contactName, 'João');
   assert.equal(inbound.content, 'Olá via WAHA!');
+
+  const groupInbound = normalizeWahaWebhookPayload({
+    event: 'message',
+    payload: {
+      id: 'waha_grp_1',
+      from: '120363042342@g.us',
+      fromMe: false,
+      body: 'Mensagem no grupo',
+      _data: { notifyName: 'Grupo Vendas' },
+    },
+  });
+  assert.ok(groupInbound);
+  assert.equal(groupInbound.isGroup, true);
+  assert.equal(groupInbound.externalContactId, '120363042342@g.us');
 
   const outboundIgnored = normalizeWahaWebhookPayload({
     event: 'message',

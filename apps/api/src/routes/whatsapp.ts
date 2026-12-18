@@ -38,15 +38,17 @@ export function normalizeWahaWebhookPayload(payload: unknown): InboxEventJob | n
   if (data.payload.fromMe) return null;
   if (!data.payload.from || data.payload.from.includes('status@broadcast')) return null;
 
-  const phone = data.payload.from.replace(/@(c\.us|s\.whatsapp\.net|lid)$/i, '');
+  const isGroup = data.payload.from.endsWith('@g.us');
+  const phone = data.payload.from.replace(/@(c\.us|s\.whatsapp\.net|lid|g\.us)$/i, '');
   const content = data.payload.body?.trim();
   if (!content) return null;
 
   return {
     channel: 'whatsapp',
-    externalContactId: phone,
+    externalContactId: data.payload.from,
     contactName: data.payload._data?.notifyName,
-    contactPhone: phone,
+    contactPhone: isGroup ? undefined : phone,
+    isGroup,
     externalMessageId: data.payload.id,
     content,
     receivedAt: new Date().toISOString(),

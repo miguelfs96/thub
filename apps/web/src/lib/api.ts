@@ -6,6 +6,8 @@ export interface InboxMessage {
   sender_type: 'contact' | 'ai' | 'human' | 'system';
   sender_name?: string;
   content: string;
+  media_url?: string | null;
+  metadata_json?: { internal_note?: boolean; source?: string };
   created_at: string;
 }
 
@@ -13,6 +15,9 @@ export interface InboxConversation {
   id: string;
   contact_name: string;
   contact_phone?: string;
+  contact_avatar_url?: string | null;
+  is_group?: boolean;
+  contact_tags?: string[];
   channel: ChannelType;
   status: ConversationStatus;
   agent_name?: string;

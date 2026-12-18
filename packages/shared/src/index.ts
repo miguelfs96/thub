@@ -53,6 +53,8 @@ export interface InboxEventJob {
   externalContactId: string;
   contactName?: string;
   contactPhone?: string;
+  avatarUrl?: string;
+  isGroup?: boolean;
   externalMessageId?: string;
   content: string;
   mediaUrl?: string;

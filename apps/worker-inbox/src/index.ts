@@ -15,25 +15,62 @@ const publisher = new Redis(redisUrl, { maxRetriesPerRequest: null });
 
 const aiQueue = new Queue<AiExecutionJob>(QUEUE_NAMES.AI_EXECUTION, { connection });
 
+async function fetchWahaAvatar(externalContactId: string): Promise<string | null> {
+  if (process.env.WHATSAPP_PROVIDER !== 'waha') return null;
+  const baseUrl = (process.env.WAHA_BASE_URL ?? 'http://waha:3000').replace(/\/$/, '');
+  const apiKey = process.env.WAHA_API_KEY ?? '';
+  const session = process.env.WAHA_SESSION ?? 'default';
+  const contactId = externalContactId.includes('@')
+    ? externalContactId
+    : `${externalContactId}@c.us`;
+
+  try {
+    const res = await fetch(
+      `${baseUrl}/api/contacts/profile-picture?contactId=${encodeURIComponent(contactId)}&session=${encodeURIComponent(session)}`,
+      {
+        headers: apiKey ? { 'X-Api-Key': apiKey } : {},
+        signal: AbortSignal.timeout(2500),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as { profilePictureURL?: string };
+    return json.profilePictureURL ?? null;
+  } catch {
+    return null;
+  }
+}
+
 const worker = new Worker<InboxEventJob>(
   QUEUE_NAMES.INBOX_EVENTS,
   async (job) => {
     const data = job.data;
+    const resolvedAvatar =
+      data.avatarUrl ??
+      (data.channel === 'whatsapp' ? await fetchWahaAvatar(data.externalContactId) : null);
 
     const result = await withTransaction(async (client) => {
-      // 1. Upsert do contato
+      // 1. Upsert do contato (com avatar_url e is_group)
       const { rows: contacts } = await client.query<{
         id: string;
         tags_json: string[];
       }>(
-        `INSERT INTO contacts (channel, external_id, name, phone)
-         VALUES ($1, $2, $3, $4)
+        `INSERT INTO contacts (channel, external_id, name, phone, avatar_url, is_group)
+         VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT (channel, external_id) DO UPDATE
            SET name = COALESCE(EXCLUDED.name, contacts.name),
                phone = COALESCE(EXCLUDED.phone, contacts.phone),
+               avatar_url = COALESCE(EXCLUDED.avatar_url, contacts.avatar_url),
+               is_group = EXCLUDED.is_group,
                updated_at = NOW()
          RETURNING id, tags_json`,
-        [data.channel, data.externalContactId, data.contactName ?? null, data.contactPhone ?? null]
+        [
+          data.channel,
+          data.externalContactId,
+          data.contactName ?? null,
+          data.contactPhone ?? null,
+          resolvedAvatar,
+          Boolean(data.isGroup),
+        ]
       );
       const contact = contacts[0];
 

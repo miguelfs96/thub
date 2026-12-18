@@ -6,6 +6,11 @@ import { getOutboundQueue, publishRealtimeEvent } from '../lib/queues.js';
 
 const sendMessageSchema = z.object({
   content: z.string().min(1),
+  is_internal_note: z.boolean().optional(),
+});
+
+const tagsSchema = z.object({
+  tags: z.array(z.string().min(1).max(40)),
 });
 
 export async function conversationRoutes(app: FastifyInstance) {
@@ -26,11 +31,21 @@ export async function conversationRoutes(app: FastifyInstance) {
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     const { rows } = await query(
       `SELECT c.*,
-              ct.name AS contact_name,
+              COALESCE(ct.name, ct.phone, ct.external_id) AS contact_name,
               ct.phone AS contact_phone,
+              ct.avatar_url AS contact_avatar_url,
+              ct.is_group AS is_group,
+              ct.tags_json AS contact_tags,
               a.name AS agent_name,
               q.name AS queue_name,
-              u.name AS assigned_user_name
+              u.name AS assigned_user_name,
+              (
+                SELECT m.content
+                FROM messages m
+                WHERE m.conversation_id = c.id
+                ORDER BY m.created_at DESC
+                LIMIT 1
+              ) AS last_message_preview
        FROM conversations c
        JOIN contacts ct ON ct.id = c.contact_id
        LEFT JOIN ai_agents a ON a.id = c.current_agent_id
@@ -61,6 +76,8 @@ export async function conversationRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: 'Conteúdo da mensagem é obrigatório.' });
     }
 
+    const isInternalNote = Boolean(parsed.data.is_internal_note);
+
     const message = await withTransaction(async (client) => {
       const { rows: convs } = await client.query<{
         id: string;
@@ -77,36 +94,46 @@ export async function conversationRoutes(app: FastifyInstance) {
       if (!conv) return null;
 
       const { rows } = await client.query<{ id: string; content: string }>(
-        `INSERT INTO messages (conversation_id, sender_type, sender_user_id, content)
-         VALUES ($1, 'human', $2, $3)
+        `INSERT INTO messages (conversation_id, sender_type, sender_user_id, content, metadata_json)
+         VALUES ($1, $2, $3, $4, $5::jsonb)
          RETURNING *`,
-        [id, request.user.id, parsed.data.content]
+        [
+          id,
+          isInternalNote ? 'system' : 'human',
+          request.user.id,
+          parsed.data.content,
+          JSON.stringify(isInternalNote ? { internal_note: true } : {}),
+        ]
       );
 
-      await client.query(
-        `UPDATE conversations
-         SET status = 'human_assigned',
-             assigned_user_id = COALESCE(assigned_user_id, $1),
-             last_message_at = NOW(),
-             updated_at = NOW()
-         WHERE id = $2`,
-        [request.user.id, id]
-      );
+      if (!isInternalNote) {
+        await client.query(
+          `UPDATE conversations
+           SET status = 'human_assigned',
+               assigned_user_id = COALESCE(assigned_user_id, $1),
+               last_message_at = NOW(),
+               updated_at = NOW()
+           WHERE id = $2`,
+          [request.user.id, id]
+        );
+      }
 
       return { message: rows[0], conv };
     });
 
     if (!message) return reply.code(404).send({ error: 'Conversa não encontrada.' });
 
-    await getOutboundQueue()
-      .add('human-reply', {
-        messageId: message.message.id,
-        conversationId: id,
-        channel: message.conv.channel,
-        recipientExternalId: message.conv.external_id,
-        content: parsed.data.content,
-      })
-      .catch(() => {});
+    if (!isInternalNote) {
+      await getOutboundQueue()
+        .add('human-reply', {
+          messageId: message.message.id,
+          conversationId: id,
+          channel: message.conv.channel,
+          recipientExternalId: message.conv.external_id,
+          content: parsed.data.content,
+        })
+        .catch(() => {});
+    }
 
     await publishRealtimeEvent({
       type: 'message.created',
@@ -116,6 +143,44 @@ export async function conversationRoutes(app: FastifyInstance) {
     });
 
     return reply.code(201).send({ message: message.message });
+  });
+
+  app.post('/conversations/:id/tags', { preHandler: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = tagsSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'Tags inválidas.' });
+    }
+
+    const { rows } = await query(
+      `UPDATE contacts ct
+       SET tags_json = $1::jsonb, updated_at = NOW()
+       FROM conversations c
+       WHERE c.id = $2 AND c.contact_id = ct.id
+       RETURNING ct.tags_json`,
+      [JSON.stringify(parsed.data.tags), id]
+    );
+
+    if (!rows[0]) return reply.code(404).send({ error: 'Conversa não encontrada.' });
+    return { tags: rows[0].tags_json };
+  });
+
+  app.post('/conversations/:id/close', { preHandler: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { rows } = await query(
+      `UPDATE conversations SET status = 'closed', updated_at = NOW() WHERE id = $1 RETURNING *`,
+      [id]
+    );
+    if (!rows[0]) return reply.code(404).send({ error: 'Conversa não encontrada.' });
+
+    await publishRealtimeEvent({
+      type: 'conversation.updated',
+      conversationId: id,
+      payload: { status: 'closed' },
+      timestamp: new Date().toISOString(),
+    });
+
+    return { conversation: rows[0] };
   });
 
   app.post('/conversations/:id/return-to-ai', { preHandler: [app.authenticate] }, async (request, reply) => {
