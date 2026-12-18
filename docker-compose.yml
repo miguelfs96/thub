@@ -49,7 +49,8 @@ services:
     restart: unless-stopped
     environment:
       WAHA_API_KEY: ${WAHA_API_KEY:-omnihub_waha_secret}
-      WHATSAPP_DEFAULT_ENGINE: WEBJS
+      WHATSAPP_DEFAULT_ENGINE: NOWEB
+      WHATSAPP_RESTART_ALL_SESSIONS: "True"
       WHATSAPP_HOOK_URL: http://api:3001/webhooks/waha
       WHATSAPP_HOOK_EVENTS: message,message.reaction
     volumes:

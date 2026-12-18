@@ -192,12 +192,24 @@ export async function whatsappRoutes(app: FastifyInstance) {
       }
 
       const existing = (await checkRes.json()) as { status?: string };
+      if (existing.status === 'FAILED') {
+        await fetch(`${baseUrl}/api/sessions/${session}/stop`, {
+          method: 'POST',
+          headers: wahaHeaders(apiKey),
+          signal: AbortSignal.timeout(8_000),
+        }).catch(() => {});
+      }
+
       if (existing.status === 'STOPPED' || existing.status === 'FAILED') {
-        await fetch(`${baseUrl}/api/sessions/${session}/start`, {
+        const startRes = await fetch(`${baseUrl}/api/sessions/${session}/start`, {
           method: 'POST',
           headers: wahaHeaders(apiKey),
           signal: AbortSignal.timeout(10_000),
         });
+        if (!startRes.ok) {
+          const errText = await startRes.text();
+          return reply.code(502).send({ ok: false, error: `Falha ao reiniciar sessão WAHA: ${errText}` });
+        }
       }
 
       return { ok: true, session, status: existing.status };
