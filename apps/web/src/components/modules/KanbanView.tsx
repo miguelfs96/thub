@@ -10,6 +10,7 @@ import {
   Pencil,
   Check,
   X,
+  Bot,
 } from 'lucide-react';
 import { apiFetch, getAuthToken } from '../../lib/api';
 
@@ -18,6 +19,7 @@ interface StageItem {
   name: string;
   position: number;
   color: string;
+  ai_criteria?: string | null;
   is_won: boolean;
   is_lost: boolean;
 }
@@ -66,11 +68,13 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
 
   const [newStageName, setNewStageName] = useState('');
   const [newStageColor, setNewStageColor] = useState('#4F6BFF');
+  const [newStageCriteria, setNewStageCriteria] = useState('');
   const [showStageForm, setShowStageForm] = useState(false);
 
   const [editingStageId, setEditingStageId] = useState<string | null>(null);
   const [editStageName, setEditStageName] = useState('');
   const [editStageColor, setEditStageColor] = useState('#4F6BFF');
+  const [editStageCriteria, setEditStageCriteria] = useState('');
 
   async function loadKanban() {
     if (!getAuthToken()) {
@@ -144,10 +148,15 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
     if (!newStageName.trim()) return;
     const res = await apiFetch<{ stage: StageItem }>('/crm/stages', {
       method: 'POST',
-      body: JSON.stringify({ name: newStageName.trim(), color: newStageColor }),
+      body: JSON.stringify({
+        name: newStageName.trim(),
+        color: newStageColor,
+        ai_criteria: newStageCriteria.trim() || null,
+      }),
     });
     setStages((prev) => [...prev, res.stage]);
     setNewStageName('');
+    setNewStageCriteria('');
     setShowStageForm(false);
   }
 
@@ -155,7 +164,11 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
     if (!editStageName.trim()) return;
     const res = await apiFetch<{ stage: StageItem }>(`/crm/stages/${stageId}`, {
       method: 'PATCH',
-      body: JSON.stringify({ name: editStageName.trim(), color: editStageColor }),
+      body: JSON.stringify({
+        name: editStageName.trim(),
+        color: editStageColor,
+        ai_criteria: editStageCriteria.trim() || null,
+      }),
     });
     setStages((prev) => prev.map((s) => (s.id === stageId ? res.stage : s)));
     setEditingStageId(null);
@@ -194,34 +207,43 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
       {showStageForm && (
         <form
           onSubmit={(e) => void handleCreateStage(e)}
-          className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-[#C7D2FE] bg-[#EEF2FF]/60 p-3.5"
+          className="space-y-2.5 rounded-2xl border border-[#C7D2FE] bg-[#EEF2FF]/60 p-3.5"
         >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <input
+              type="text"
+              value={newStageName}
+              onChange={(e) => setNewStageName(e.target.value)}
+              placeholder="Nome da nova etapa (ex.: Aguardando Pagamento)"
+              className="h-9 flex-1 min-w-[220px] rounded-xl border border-[#E5E7EB] bg-white px-3 text-[12.5px]"
+            />
+            <div className="flex items-center gap-1.5">
+              {STAGE_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setNewStageColor(c)}
+                  style={{ backgroundColor: c }}
+                  className={`h-6 w-6 rounded-full transition-transform ${
+                    newStageColor === c ? 'scale-110 ring-2 ring-[#111827] ring-offset-1' : ''
+                  }`}
+                />
+              ))}
+            </div>
+            <button
+              type="submit"
+              className="h-9 rounded-xl bg-[#4F6BFF] px-4 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6]"
+            >
+              Criar Etapa
+            </button>
+          </div>
           <input
             type="text"
-            value={newStageName}
-            onChange={(e) => setNewStageName(e.target.value)}
-            placeholder="Nome da nova etapa (ex.: Aguardando Pagamento)"
-            className="h-9 flex-1 min-w-[220px] rounded-xl border border-[#E5E7EB] bg-white px-3 text-[12.5px]"
+            value={newStageCriteria}
+            onChange={(e) => setNewStageCriteria(e.target.value)}
+            placeholder="Critério para a IA mover para esta etapa (ex.: Cliente pediu orçamento ou link de pagamento)"
+            className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-[12.5px]"
           />
-          <div className="flex items-center gap-1.5">
-            {STAGE_COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setNewStageColor(c)}
-                style={{ backgroundColor: c }}
-                className={`h-6 w-6 rounded-full transition-transform ${
-                  newStageColor === c ? 'scale-110 ring-2 ring-[#111827] ring-offset-1' : ''
-                }`}
-              />
-            ))}
-          </div>
-          <button
-            type="submit"
-            className="h-9 rounded-xl bg-[#4F6BFF] px-4 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6]"
-          >
-            Criar Etapa
-          </button>
         </form>
       )}
 
@@ -297,7 +319,15 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
                       type="text"
                       value={editStageName}
                       onChange={(e) => setEditStageName(e.target.value)}
+                      placeholder="Nome da etapa"
                       className="h-8 w-full rounded-lg border border-[#E5E7EB] px-2.5 text-[12.5px] font-semibold"
+                    />
+                    <textarea
+                      rows={2}
+                      value={editStageCriteria}
+                      onChange={(e) => setEditStageCriteria(e.target.value)}
+                      placeholder="Critério para a IA estar nesta etapa..."
+                      className="w-full rounded-lg border border-[#E5E7EB] p-2 text-[11.5px] text-[#374151]"
                     />
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1">
@@ -343,6 +373,11 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
                       <span className="truncate text-[13.5px] font-bold text-[#111827]">
                         {stage.name}
                       </span>
+                      {stage.ai_criteria && (
+                        <span title={`Critério IA: ${stage.ai_criteria}`} className="text-[#4F6BFF]">
+                          <Bot className="h-3.5 w-3.5" />
+                        </span>
+                      )}
                       <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-[#4B5563] tabular-nums">
                         {stageDeals.length}
                       </span>
@@ -359,6 +394,7 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
                             setEditingStageId(stage.id);
                             setEditStageName(stage.name);
                             setEditStageColor(stage.color);
+                            setEditStageCriteria(stage.ai_criteria ?? '');
                           }}
                           title="Editar / Renomear etapa"
                           className="rounded p-1 text-[#6B7280] hover:bg-white hover:text-[#4F6BFF]"

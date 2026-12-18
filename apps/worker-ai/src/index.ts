@@ -118,11 +118,35 @@ const worker = new Worker<AiExecutionJob>(
       ? `\n\n### Orientação Oficial do Atendente Humano\nUse esta orientação privilegiada para responder ao cliente e continuar o atendimento: ${humanInstruction}`
       : '';
 
+    // Contexto dinâmico do Funil Kanban CRM (etapas, critérios e etapa atual desta conversa)
+    const [{ rows: stageRows }, { rows: currentDealRows }] = await Promise.all([
+      query<{ name: string; ai_criteria: string | null }>(
+        'SELECT name, ai_criteria FROM crm_stages ORDER BY position ASC, created_at ASC'
+      ),
+      query<{ stage_name: string }>(
+        `SELECT s.name AS stage_name
+         FROM crm_deals d
+         JOIN crm_stages s ON s.id = d.stage_id
+         WHERE d.conversation_id = $1
+         LIMIT 1`,
+        [conversationId]
+      ),
+    ]);
+
+    const kanbanContext = stageRows.length
+      ? `\n\n### Funil Kanban CRM (Etapas e Critérios)\nEtapa atual desta conversa: ${
+          currentDealRows[0]?.stage_name ?? 'Nenhuma (sem card criado ainda)'
+        }\nEtapas disponíveis:\n${stageRows
+          .map((s) => `- ${s.name}: ${s.ai_criteria?.trim() || 'Sem critério específico.'}`)
+          .join('\n')}\nAo identificar que a conversa atingiu o critério de outra etapa, use a tool correspondente (ex.: move_kanban_stage) informando exatamente o nome da etapa acima.`
+      : '';
+
     const systemPrompt = [
       agent.system_prompt,
       agent.pause_criteria
         ? `\n\n### Critérios Obrigatórios de Pausa\n${agent.pause_criteria}\nSempre que um critério ocorrer ou não houver base confiável, chame a tool pause_and_open_case imediatamente.`
         : '',
+      kanbanContext,
       ragContext,
       instructionContext,
     ]

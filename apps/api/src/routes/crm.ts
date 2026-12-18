@@ -5,6 +5,7 @@ import { query } from '@omnihub/db';
 const stageSchema = z.object({
   name: z.string().min(2),
   color: z.string().default('#4F6BFF'),
+  ai_criteria: z.string().optional().nullable(),
   is_won: z.boolean().default(false),
   is_lost: z.boolean().default(false),
 });
@@ -67,9 +68,16 @@ export async function crmRoutes(app: FastifyInstance) {
     const nextPos = (maxRows[0]?.max_pos ?? 0) + 1;
 
     const { rows } = await query(
-      `INSERT INTO crm_stages (name, position, color, is_won, is_lost)
-       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [parsed.data.name, nextPos, parsed.data.color, parsed.data.is_won, parsed.data.is_lost]
+      `INSERT INTO crm_stages (name, position, color, ai_criteria, is_won, is_lost)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [
+        parsed.data.name,
+        nextPos,
+        parsed.data.color,
+        parsed.data.ai_criteria ?? null,
+        parsed.data.is_won,
+        parsed.data.is_lost,
+      ]
     );
     return reply.code(201).send({ stage: rows[0] });
   });
@@ -85,11 +93,19 @@ export async function crmRoutes(app: FastifyInstance) {
       `UPDATE crm_stages
        SET name = COALESCE($1, name),
            color = COALESCE($2, color),
-           is_won = COALESCE($3, is_won),
-           is_lost = COALESCE($4, is_lost)
-       WHERE id = $5
+           ai_criteria = COALESCE($3, ai_criteria),
+           is_won = COALESCE($4, is_won),
+           is_lost = COALESCE($5, is_lost)
+       WHERE id = $6
        RETURNING *`,
-      [d.name ?? null, d.color ?? null, d.is_won ?? null, d.is_lost ?? null, id]
+      [
+        d.name ?? null,
+        d.color ?? null,
+        d.ai_criteria ?? null,
+        d.is_won ?? null,
+        d.is_lost ?? null,
+        id,
+      ]
     );
     if (rowCount === 0) return reply.code(404).send({ error: 'Etapa não encontrada.' });
     return { stage: rows[0] };
