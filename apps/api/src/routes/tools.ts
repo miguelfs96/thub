@@ -98,4 +98,22 @@ export async function toolRoutes(app: FastifyInstance) {
       };
     }
   });
+
+  app.delete('/tools/:id', { preHandler: [app.requireAdmin] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { rows } = await query<{ tool_type: string }>(
+      'SELECT tool_type FROM ai_tools WHERE id = $1 LIMIT 1',
+      [id]
+    );
+
+    if (!rows[0]) {
+      return reply.code(404).send({ error: 'Tool não encontrada.' });
+    }
+    if (rows[0].tool_type === 'builtin') {
+      return reply.code(400).send({ error: 'Tools nativas do sistema não podem ser removidas.' });
+    }
+
+    await query('DELETE FROM ai_tools WHERE id = $1', [id]);
+    return { ok: true };
+  });
 }
