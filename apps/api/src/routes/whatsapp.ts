@@ -9,8 +9,8 @@ let activeWhatsappProvider: 'waha' | 'meta_cloud' =
 
 function getWahaConfig() {
   return {
-    baseUrl: (process.env.WAHA_BASE_URL ?? 'http://localhost:3000').replace(/\/$/, ''),
-    apiKey: process.env.WAHA_API_KEY ?? '',
+    baseUrl: (process.env.WAHA_BASE_URL ?? 'http://waha:3000').replace(/\/$/, ''),
+    apiKey: process.env.WAHA_API_KEY ?? 'omnihub_waha_secret',
     session: process.env.WAHA_SESSION ?? 'default',
   };
 }
@@ -168,7 +168,7 @@ export async function whatsappRoutes(app: FastifyInstance) {
               webhooks: [
                 {
                   url: process.env.WAHA_WEBHOOK_URL ?? 'http://api:3001/webhooks/waha',
-                  events: ['message'],
+                  events: ['message', 'message.reaction'],
                 },
               ],
             },
@@ -177,8 +177,16 @@ export async function whatsappRoutes(app: FastifyInstance) {
         });
 
         if (!createRes.ok) {
-          const errText = await createRes.text();
-          return reply.code(502).send({ ok: false, error: `Falha ao criar sessão WAHA: ${errText}` });
+          // Caso a sessão já exista ou WAHA Core exija /start direto
+          const startFallback = await fetch(`${baseUrl}/api/sessions/${session}/start`, {
+            method: 'POST',
+            headers: wahaHeaders(apiKey),
+            signal: AbortSignal.timeout(10_000),
+          });
+          if (!startFallback.ok) {
+            const errText = await createRes.text();
+            return reply.code(502).send({ ok: false, error: `Falha ao iniciar sessão WAHA: ${errText}` });
+          }
         }
         return { ok: true, session };
       }

@@ -68,6 +68,9 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://omnihub:omnihub_secret_pass@postgres:5432/omnihub_db}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      WAHA_BASE_URL: ${WAHA_BASE_URL:-http://waha:3000}
+      WAHA_API_KEY: ${WAHA_API_KEY:-omnihub_waha_secret}
+      WAHA_SESSION: ${WAHA_SESSION:-default}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health || exit 1"]
       interval: 10s
@@ -92,6 +95,9 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://omnihub:omnihub_secret_pass@postgres:5432/omnihub_db}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      WAHA_BASE_URL: ${WAHA_BASE_URL:-http://waha:3000}
+      WAHA_API_KEY: ${WAHA_API_KEY:-omnihub_waha_secret}
+      WAHA_SESSION: ${WAHA_SESSION:-default}
     depends_on:
       postgres:
         condition: service_healthy
@@ -111,6 +117,9 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://omnihub:omnihub_secret_pass@postgres:5432/omnihub_db}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      WAHA_BASE_URL: ${WAHA_BASE_URL:-http://waha:3000}
+      WAHA_API_KEY: ${WAHA_API_KEY:-omnihub_waha_secret}
+      WAHA_SESSION: ${WAHA_SESSION:-default}
     depends_on:
       postgres:
         condition: service_healthy
@@ -130,6 +139,9 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://omnihub:omnihub_secret_pass@postgres:5432/omnihub_db}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      WAHA_BASE_URL: ${WAHA_BASE_URL:-http://waha:3000}
+      WAHA_API_KEY: ${WAHA_API_KEY:-omnihub_waha_secret}
+      WAHA_SESSION: ${WAHA_SESSION:-default}
     depends_on:
       postgres:
         condition: service_healthy
@@ -149,6 +161,9 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://omnihub:omnihub_secret_pass@postgres:5432/omnihub_db}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      WAHA_BASE_URL: ${WAHA_BASE_URL:-http://waha:3000}
+      WAHA_API_KEY: ${WAHA_API_KEY:-omnihub_waha_secret}
+      WAHA_SESSION: ${WAHA_SESSION:-default}
     depends_on:
       postgres:
         condition: service_healthy
