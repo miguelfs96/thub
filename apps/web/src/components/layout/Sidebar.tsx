@@ -109,7 +109,7 @@ export function Sidebar({
   };
 
   return (
-    <aside className="flex w-[248px] shrink-0 flex-col justify-between border-r border-[#E8EAEE] bg-[#F4F5F7] px-3.5 py-5">
+    <aside className="flex h-full min-h-0 w-[248px] shrink-0 flex-col justify-between overflow-y-auto border-r border-[#E8EAEE] bg-[#F4F5F7] px-3.5 py-4">
       <div className="space-y-6">
         {/* Brand Header */}
         <div className="flex items-center justify-between px-2">

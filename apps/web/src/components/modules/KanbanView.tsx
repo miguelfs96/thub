@@ -7,6 +7,9 @@ import {
   Flame,
   Loader2,
   DollarSign,
+  Pencil,
+  Check,
+  X,
 } from 'lucide-react';
 import { apiFetch, getAuthToken } from '../../lib/api';
 
@@ -36,8 +39,10 @@ interface DealItem {
 }
 
 interface KanbanViewProps {
-  onOpenInbox: () => void;
+  onOpenConversation: (conversationId: string) => void;
 }
+
+const STAGE_COLORS = ['#4F6BFF', '#0EA5E9', '#16A34A', '#F59E0B', '#8B5CF6', '#DC2626'];
 
 function formatBRL(cents: number): string {
   return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -49,7 +54,7 @@ function isColdLead(lastMsgAt: string | null): boolean {
   return diffHours >= 24;
 }
 
-export function KanbanView({ onOpenInbox }: KanbanViewProps) {
+export function KanbanView({ onOpenConversation }: KanbanViewProps) {
   const [stages, setStages] = useState<StageItem[]>([]);
   const [deals, setDeals] = useState<DealItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,8 +63,14 @@ export function KanbanView({ onOpenInbox }: KanbanViewProps) {
   const [newDealTitle, setNewDealTitle] = useState('');
   const [newDealValue, setNewDealValue] = useState('');
   const [newDealStageId, setNewDealStageId] = useState('');
+
   const [newStageName, setNewStageName] = useState('');
+  const [newStageColor, setNewStageColor] = useState('#4F6BFF');
   const [showStageForm, setShowStageForm] = useState(false);
+
+  const [editingStageId, setEditingStageId] = useState<string | null>(null);
+  const [editStageName, setEditStageName] = useState('');
+  const [editStageColor, setEditStageColor] = useState('#4F6BFF');
 
   async function loadKanban() {
     if (!getAuthToken()) {
@@ -133,11 +144,27 @@ export function KanbanView({ onOpenInbox }: KanbanViewProps) {
     if (!newStageName.trim()) return;
     const res = await apiFetch<{ stage: StageItem }>('/crm/stages', {
       method: 'POST',
-      body: JSON.stringify({ name: newStageName.trim(), color: '#4F6BFF' }),
+      body: JSON.stringify({ name: newStageName.trim(), color: newStageColor }),
     });
     setStages((prev) => [...prev, res.stage]);
     setNewStageName('');
     setShowStageForm(false);
+  }
+
+  async function handleSaveStageEdit(stageId: string) {
+    if (!editStageName.trim()) return;
+    const res = await apiFetch<{ stage: StageItem }>(`/crm/stages/${stageId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name: editStageName.trim(), color: editStageColor }),
+    });
+    setStages((prev) => prev.map((s) => (s.id === stageId ? res.stage : s)));
+    setEditingStageId(null);
+  }
+
+  async function handleDeleteStage(stageId: string) {
+    await apiFetch(`/crm/stages/${stageId}`, { method: 'DELETE' });
+    setStages((prev) => prev.filter((s) => s.id !== stageId));
+    setDeals((prev) => prev.filter((d) => d.stage_id !== stageId));
   }
 
   return (
@@ -149,7 +176,7 @@ export function KanbanView({ onOpenInbox }: KanbanViewProps) {
             Funis &amp; Kanban CRM
           </h1>
           <p className="mt-0.5 text-[13px] text-[#6B7280]">
-            Acompanhe oportunidades arrastando os cards entre etapas • Total no funil:{' '}
+            Arraste e solte os cards entre as etapas • Total no funil:{' '}
             <strong className="text-[#4F6BFF] tabular-nums">{formatBRL(totalPipelineCents)}</strong>
           </p>
         </div>
@@ -167,7 +194,7 @@ export function KanbanView({ onOpenInbox }: KanbanViewProps) {
       {showStageForm && (
         <form
           onSubmit={(e) => void handleCreateStage(e)}
-          className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#C7D2FE] bg-[#EEF2FF]/60 p-3.5"
+          className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-[#C7D2FE] bg-[#EEF2FF]/60 p-3.5"
         >
           <input
             type="text"
@@ -176,6 +203,19 @@ export function KanbanView({ onOpenInbox }: KanbanViewProps) {
             placeholder="Nome da nova etapa (ex.: Aguardando Pagamento)"
             className="h-9 flex-1 min-w-[220px] rounded-xl border border-[#E5E7EB] bg-white px-3 text-[12.5px]"
           />
+          <div className="flex items-center gap-1.5">
+            {STAGE_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setNewStageColor(c)}
+                style={{ backgroundColor: c }}
+                className={`h-6 w-6 rounded-full transition-transform ${
+                  newStageColor === c ? 'scale-110 ring-2 ring-[#111827] ring-offset-1' : ''
+                }`}
+              />
+            ))}
+          </div>
           <button
             type="submit"
             className="h-9 rounded-xl bg-[#4F6BFF] px-4 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6]"
@@ -236,6 +276,7 @@ export function KanbanView({ onOpenInbox }: KanbanViewProps) {
           {stages.map((stage) => {
             const stageDeals = deals.filter((d) => d.stage_id === stage.id);
             const stageSum = stageDeals.reduce((acc, d) => acc + (d.value_cents ?? 0), 0);
+            const isEditing = editingStageId === stage.id;
 
             return (
               <div
@@ -249,24 +290,95 @@ export function KanbanView({ onOpenInbox }: KanbanViewProps) {
                 }}
                 className="flex h-full min-h-[420px] w-[290px] shrink-0 flex-col rounded-2xl border border-[#ECEEF2] bg-[#F4F5F7] p-3"
               >
-                {/* Cabeçalho da Coluna */}
-                <div className="mb-3 flex items-center justify-between px-1">
-                  <div className="flex items-center gap-2">
-                    <span
-                      style={{ backgroundColor: stage.color }}
-                      className="h-2.5 w-2.5 rounded-full"
+                {/* Cabeçalho da Coluna com Editar / Remover Etapa */}
+                {isEditing ? (
+                  <div className="mb-3 space-y-2 rounded-xl bg-white p-2.5 shadow-xs">
+                    <input
+                      type="text"
+                      value={editStageName}
+                      onChange={(e) => setEditStageName(e.target.value)}
+                      className="h-8 w-full rounded-lg border border-[#E5E7EB] px-2.5 text-[12.5px] font-semibold"
                     />
-                    <span className="text-[13.5px] font-bold text-[#111827]">{stage.name}</span>
-                    <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-[#4B5563] tabular-nums">
-                      {stageDeals.length}
-                    </span>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1">
+                        {STAGE_COLORS.map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            onClick={() => setEditStageColor(c)}
+                            style={{ backgroundColor: c }}
+                            className={`h-4 w-4 rounded-full ${
+                              editStageColor === c ? 'ring-2 ring-[#111827] ring-offset-1' : ''
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveStageEdit(stage.id)}
+                          className="rounded-lg bg-[#4F6BFF] p-1 text-white"
+                          title="Salvar"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingStageId(null)}
+                          className="rounded-lg bg-[#F3F4F6] p-1 text-[#4B5563]"
+                          title="Cancelar"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <span className="text-[11.5px] font-semibold text-[#6B7280] tabular-nums">
-                    {formatBRL(stageSum)}
-                  </span>
-                </div>
+                ) : (
+                  <div className="group mb-3 flex items-center justify-between gap-1 px-1">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        style={{ backgroundColor: stage.color }}
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      />
+                      <span className="truncate text-[13.5px] font-bold text-[#111827]">
+                        {stage.name}
+                      </span>
+                      <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-[#4B5563] tabular-nums">
+                        {stageDeals.length}
+                      </span>
+                    </div>
 
-                {/* Cards */}
+                    <div className="flex items-center gap-1">
+                      <span className="text-[11px] font-semibold text-[#6B7280] tabular-nums group-hover:hidden">
+                        {formatBRL(stageSum)}
+                      </span>
+                      <div className="hidden items-center gap-0.5 group-hover:flex">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingStageId(stage.id);
+                            setEditStageName(stage.name);
+                            setEditStageColor(stage.color);
+                          }}
+                          title="Editar / Renomear etapa"
+                          className="rounded p-1 text-[#6B7280] hover:bg-white hover:text-[#4F6BFF]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteStage(stage.id)}
+                          title="Remover etapa"
+                          className="rounded p-1 text-[#6B7280] hover:bg-[#FEE2E2] hover:text-[#DC2626]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Cards (apenas Drag & Drop + botão para conversa) */}
                 <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5">
                   {stageDeals.length === 0 ? (
                     <div className="flex h-24 items-center justify-center rounded-xl border border-dashed border-[#D1D5DB] text-[12px] text-[#9CA3AF]">
@@ -298,11 +410,12 @@ export function KanbanView({ onOpenInbox }: KanbanViewProps) {
 
                           {deal.contact_name && (
                             <div className="mt-1 text-[12px] text-[#6B7280]">
-                              {deal.contact_name} {deal.contact_phone ? `• ${deal.contact_phone}` : ''}
+                              {deal.contact_name}{' '}
+                              {deal.contact_phone ? `• ${deal.contact_phone}` : ''}
                             </div>
                           )}
 
-                          <div className="mt-2.5 flex items-center justify-between">
+                          <div className="mt-3 flex items-center justify-between">
                             <span className="rounded-lg bg-[#EEF2FF] px-2 py-0.5 text-[11.5px] font-bold text-[#4F6BFF] tabular-nums">
                               {formatBRL(deal.value_cents)}
                             </span>
@@ -320,29 +433,16 @@ export function KanbanView({ onOpenInbox }: KanbanViewProps) {
                               {deal.conversation_id && (
                                 <button
                                   type="button"
-                                  onClick={onOpenInbox}
-                                  title="Abrir conversa no Inbox"
-                                  className="rounded-lg border border-[#E5E7EB] p-1 text-[#4F6BFF] hover:bg-[#EEF2FF]"
+                                  onClick={() => onOpenConversation(deal.conversation_id!)}
+                                  title="Abrir conversa deste contato"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] bg-[#F8F9FB] px-2 py-1 text-[11px] font-semibold text-[#4F6BFF] hover:bg-[#EEF2FF]"
                                 >
                                   <MessageSquare className="h-3.5 w-3.5" />
+                                  <span>Chat</span>
                                 </button>
                               )}
                             </div>
                           </div>
-
-                          {/* Seletor rápido de etapa (para mobile ou clique direto) */}
-                          <select
-                            aria-label="Mover etapa"
-                            value={deal.stage_id}
-                            onChange={(e) => void handleMoveDeal(deal.id, e.target.value)}
-                            className="mt-2.5 h-7 w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FB] px-2 text-[11px] font-medium text-[#4B5563]"
-                          >
-                            {stages.map((st) => (
-                              <option key={st.id} value={st.id}>
-                                Etapa: {st.name}
-                              </option>
-                            ))}
-                          </select>
                         </div>
                       );
                     })

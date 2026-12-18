@@ -72,6 +72,27 @@ export async function crmRoutes(app: FastifyInstance) {
     return reply.code(201).send({ stage: rows[0] });
   });
 
+  app.patch('/crm/stages/:id', { preHandler: [app.requireAdmin] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = stageSchema.partial().safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'Dados inválidos.', details: parsed.error.flatten() });
+    }
+    const d = parsed.data;
+    const { rows, rowCount } = await query(
+      `UPDATE crm_stages
+       SET name = COALESCE($1, name),
+           color = COALESCE($2, color),
+           is_won = COALESCE($3, is_won),
+           is_lost = COALESCE($4, is_lost)
+       WHERE id = $5
+       RETURNING *`,
+      [d.name ?? null, d.color ?? null, d.is_won ?? null, d.is_lost ?? null, id]
+    );
+    if (rowCount === 0) return reply.code(404).send({ error: 'Etapa não encontrada.' });
+    return { stage: rows[0] };
+  });
+
   app.delete('/crm/stages/:id', { preHandler: [app.requireAdmin] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const { rowCount } = await query('DELETE FROM crm_stages WHERE id = $1', [id]);

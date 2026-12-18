@@ -30,6 +30,7 @@ import { formatDayLabel, formatRichMessage, formatShortTime } from '../../lib/fo
 interface InboxViewProps {
   globalSearch: string;
   realtimeTick?: number;
+  initialConversationId?: string | null;
   onNavigateToCases: () => void;
 }
 
@@ -169,12 +170,17 @@ function ContactAvatar({
   );
 }
 
-export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }: InboxViewProps) {
+export function InboxView({
+  globalSearch,
+  realtimeTick = 0,
+  initialConversationId,
+  onNavigateToCases,
+}: InboxViewProps) {
   const [conversations, setConversations] = useState<InboxConversation[]>(() =>
     getAuthToken() ? [] : INITIAL_INBOX_CONVERSATIONS
   );
   const [selectedId, setSelectedId] = useState<string>(
-    () => (getAuthToken() ? '' : INITIAL_INBOX_CONVERSATIONS[0].id)
+    () => initialConversationId || (getAuthToken() ? '' : INITIAL_INBOX_CONVERSATIONS[0].id)
   );
   const [scopeTab, setScopeTab] = useState<ScopeTab>('personal');
   const [statusTab, setStatusTab] = useState<StatusTab>('ALL');
@@ -189,6 +195,16 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
   const [showQuickReplies, setShowQuickReplies] = useState(false);
   const [dealCreatedMsg, setDealCreatedMsg] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!initialConversationId) return;
+    setSelectedId(initialConversationId);
+    const match = conversations.find((c) => c.id === initialConversationId);
+    if (match) {
+      setScopeTab(match.is_group ? 'groups' : 'personal');
+      if (match.status === 'closed') setStatusTab('closed');
+    }
+  }, [initialConversationId, conversations]);
 
   useEffect(() => {
     if (!getAuthToken()) return;
@@ -491,7 +507,7 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
   }
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-1 overflow-hidden rounded-2xl border border-[#ECEEF2] bg-white lg:grid-cols-12">
+    <div className="grid h-full min-h-0 w-full grid-cols-1 overflow-hidden bg-white lg:grid-cols-12">
       {/* COLUNA 1: Lista de Conversas (Pessoais vs Grupos) */}
       <div className="flex h-full min-h-0 flex-col border-b border-[#ECEEF2] bg-white lg:col-span-3 lg:border-r lg:border-b-0">
         <div className="space-y-3 border-b border-[#ECEEF2] p-3.5">

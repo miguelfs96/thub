@@ -58,6 +58,7 @@ export function App() {
     getAuthToken() ? getAuthUser() : null
   );
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
+  const [selectedInboxConversationId, setSelectedInboxConversationId] = useState<string | null>(null);
   const [globalSearch, setGlobalSearch] = useState('');
   const [realtimeTick, setRealtimeTick] = useState(0);
   const [counts, setCounts] = useState({ inbox: 0, cases: 0 });
@@ -150,6 +151,7 @@ export function App() {
           <InboxView
             globalSearch={globalSearch}
             realtimeTick={realtimeTick}
+            initialConversationId={selectedInboxConversationId}
             onNavigateToCases={() => setActiveModule('ai-cases')}
           />
         );
@@ -177,7 +179,14 @@ export function App() {
       case 'channels':
         return <ChannelsView />;
       case 'kanban':
-        return <KanbanView onOpenInbox={() => setActiveModule('inbox')} />;
+        return (
+          <KanbanView
+            onOpenConversation={(conversationId) => {
+              setSelectedInboxConversationId(conversationId);
+              setActiveModule('inbox');
+            }}
+          />
+        );
       case 'quick-replies':
         return <QuickRepliesView />;
       case 'tasks':
@@ -186,7 +195,7 @@ export function App() {
   };
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#F8F9FB]">
+    <div className="flex h-dvh w-screen overflow-hidden bg-[#F8F9FB]">
       <Sidebar
         activeModule={activeModule}
         onSelectModule={setActiveModule}
@@ -210,9 +219,11 @@ export function App() {
 
         <main
           className={
-            activeModule === 'inbox' || activeModule === 'kanban'
-              ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-4'
-              : 'min-h-0 flex-1 overflow-y-auto px-6 py-5'
+            activeModule === 'inbox'
+              ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-0'
+              : activeModule === 'kanban'
+                ? 'flex min-h-0 flex-1 flex-col overflow-hidden px-6 pt-5 pb-3'
+                : 'min-h-0 flex-1 overflow-y-auto px-6 py-5'
           }
         >
           {renderModule()}
