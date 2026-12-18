@@ -137,4 +137,21 @@ export async function teamRoutes(app: FastifyInstance) {
     await query('DELETE FROM queue_members WHERE queue_id = $1 AND user_id = $2', [id, userId]);
     return { ok: true };
   });
+
+  app.delete('/queues/:id', { preHandler: [app.requireAdmin] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { rowCount } = await query('DELETE FROM queues WHERE id = $1', [id]);
+    if (rowCount === 0) return reply.code(404).send({ error: 'Time/Fila não encontrado.' });
+    return { ok: true };
+  });
+
+  app.delete('/users/:id', { preHandler: [app.requireAdmin] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    if (id === request.user.id) {
+      return reply.code(400).send({ error: 'Você não pode excluir seu próprio usuário.' });
+    }
+    const { rowCount } = await query('DELETE FROM users WHERE id = $1', [id]);
+    if (rowCount === 0) return reply.code(404).send({ error: 'Atendente não encontrado.' });
+    return { ok: true };
+  });
 }

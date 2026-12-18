@@ -41,6 +41,7 @@ interface ProviderOption {
 interface ToolOption {
   id: string;
   name: string;
+  description: string;
   tool_type: string;
 }
 
@@ -171,14 +172,13 @@ export function AgentsStudioView() {
     const created: AgentItem = {
       id: tempId,
       isNew: true,
-      name: 'Novo Agente Especialista',
-      description: 'Descreva a especialidade deste agente.',
+      name: '',
+      description: '',
       provider_id: defaultProvider?.id ?? null,
       model_name: defaultProvider?.default_model ?? 'gpt-4o-mini',
       temperature: 0.3,
-      system_prompt: 'Você é um assistente virtual prestativo, cordial e objetivo.',
-      pause_criteria:
-        'Acione pause_and_open_case sempre que não encontrar a resposta na base RAG ou o cliente pedir um atendente humano.',
+      system_prompt: '',
+      pause_criteria: '',
       fallback_queue_id: defaultQueue?.id ?? null,
       pause_transition_message:
         'Um instante, estou validando essa informação com nossa equipe e já te retorno.',
@@ -188,12 +188,27 @@ export function AgentsStudioView() {
       tool_ids: pauseTool ? [pauseTool.id] : [],
       collection_ids: [],
     };
+    setErrorMsg(null);
     setAgents((prev) => [created, ...prev]);
     setSelectedId(tempId);
   }
 
   async function handleSave() {
     if (!activeAgent || saving) return;
+
+    if (!activeAgent.name.trim()) {
+      setErrorMsg('Campo obrigatório: informe o Nome do Agente.');
+      return;
+    }
+    if (activeAgent.system_prompt.trim().length < 10) {
+      setErrorMsg('Campo obrigatório: preencha o System Prompt (mínimo 10 caracteres).');
+      return;
+    }
+    if (activeAgent.pause_criteria.trim().length < 10) {
+      setErrorMsg('Campo obrigatório: defina os Guardrails e Critérios de Pausa da IA.');
+      return;
+    }
+
     setErrorMsg(null);
     setSaving(true);
 
@@ -333,12 +348,14 @@ export function AgentsStudioView() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-[12px] font-semibold text-[#374151]">
-                    Nome do Agente
+                    Nome do Agente <span className="text-[#DC2626]">*</span>
                   </label>
                   <input
                     type="text"
+                    required
                     value={activeAgent.name}
                     onChange={(e) => updateActive({ name: e.target.value })}
+                    placeholder="Ex.: Agente Comercial"
                     className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3.5 text-[13px] text-[#111827] focus:border-[#4F6BFF] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -468,12 +485,14 @@ export function AgentsStudioView() {
 
               <div>
                 <label className="block text-[12px] font-semibold text-[#374151]">
-                  System Prompt (Identidade &amp; Regras)
+                  System Prompt (Identidade &amp; Missão) <span className="text-[#DC2626]">*</span>
                 </label>
                 <textarea
                   rows={3}
+                  required
                   value={activeAgent.system_prompt}
                   onChange={(e) => updateActive({ system_prompt: e.target.value })}
+                  placeholder="Descreva quem é o agente, o tom de voz e como ele deve conduzir o atendimento..."
                   className="mt-1.5 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] p-3 text-[13px] text-[#111827] focus:border-[#4F6BFF] focus:bg-white focus:outline-none"
                 />
               </div>
@@ -482,12 +501,14 @@ export function AgentsStudioView() {
                 <div>
                   <label className="flex items-center gap-1.5 text-[12px] font-bold text-[#2E44C4]">
                     <ShieldAlert className="h-4 w-4 text-[#4F6BFF]" />
-                    Critérios de Pausa Inteligente (pause_and_open_case)
+                    Guardrails &amp; Critérios de Pausa (pause_and_open_case) <span className="text-[#DC2626]">*</span>
                   </label>
                   <textarea
                     rows={2}
+                    required
                     value={activeAgent.pause_criteria}
                     onChange={(e) => updateActive({ pause_criteria: e.target.value })}
+                    placeholder="Defina o que a IA NÃO pode fazer/prometer e quando deve pausar e abrir caso para um humano..."
                     className="mt-2 w-full rounded-xl border border-[#C7D2FE] bg-white p-3 text-[12.5px] text-[#111827] focus:border-[#4F6BFF] focus:outline-none"
                   />
                 </div>
@@ -507,28 +528,49 @@ export function AgentsStudioView() {
               {/* Tools & RAG reais da API */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <div className="mb-2 flex items-center gap-1.5 text-[12px] font-bold text-[#374151]">
-                    <Wrench className="h-3.5 w-3.5 text-[#4F6BFF]" />
-                    Tools Habilitadas
+                  <div className="mb-2 flex items-center justify-between text-[12px] font-bold text-[#374151]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Wrench className="h-3.5 w-3.5 text-[#4F6BFF]" />
+                      Tools Disponíveis para Adicionar
+                    </span>
+                    <span className="text-[11px] font-medium text-[#6B7280]">
+                      {(activeAgent.tool_ids ?? []).length} vinculadas
+                    </span>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
                     {tools.map((t) => {
                       const isLocked = t.name === 'pause_and_open_case';
                       const active = isLocked || (activeAgent.tool_ids ?? []).includes(t.id);
                       return (
-                        <button
+                        <label
                           key={t.id}
-                          type="button"
-                          onClick={() => toggleTool(t.id, t.name)}
-                          className={`rounded-lg px-2.5 py-1.5 text-[11.5px] font-semibold transition-colors ${
+                          className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 transition-colors ${
                             active
-                              ? 'bg-[#4F6BFF] text-white'
-                              : 'border border-[#E5E7EB] bg-[#F8F9FB] text-[#4B5563] hover:bg-[#EEF2FF]'
-                          } ${isLocked ? 'cursor-default opacity-90' : ''}`}
+                              ? 'border-[#4F6BFF]/40 bg-[#EEF2FF]/70'
+                              : 'border-[#E5E7EB] bg-[#F8F9FB] hover:border-[#C7D2FE]'
+                          } ${isLocked ? 'cursor-default' : ''}`}
                         >
-                          {t.name}
-                          {isLocked ? ' (obrigatória)' : ''}
-                        </button>
+                          <input
+                            type="checkbox"
+                            checked={active}
+                            disabled={isLocked}
+                            onChange={() => toggleTool(t.id, t.name)}
+                            className="mt-0.5 h-4 w-4 rounded accent-[#4F6BFF]"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="truncate font-mono text-[12px] font-bold text-[#111827]">
+                                {t.name}
+                              </span>
+                              <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#4F6BFF]">
+                                {isLocked ? 'obrigatória' : t.tool_type}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] text-[#6B7280]">
+                              {t.description}
+                            </p>
+                          </div>
+                        </label>
                       );
                     })}
                   </div>

@@ -128,7 +128,7 @@ export function ToolsView() {
   }
 
   async function handleDelete(tool: ToolItem) {
-    if (tool.tool_type === 'builtin') return;
+    if (tool.name === 'pause_and_open_case') return;
     try {
       await apiFetch(`/tools/${tool.id}`, { method: 'DELETE' });
       setTools((prev) => prev.filter((t) => t.id !== tool.id));
@@ -303,7 +303,7 @@ export function ToolsView() {
                           </button>
                         )}
 
-                        {!isBuiltin && (
+                        {t.name !== 'pause_and_open_case' && (
                           <button
                             type="button"
                             onClick={() => void handleDelete(t)}

@@ -75,4 +75,18 @@ export async function knowledgeRoutes(app: FastifyInstance) {
 
     return reply.code(201).send({ chunk: rows[0] });
   });
+
+  app.delete('/knowledge/collections/:id', { preHandler: [app.requireAdmin] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { rowCount } = await query('DELETE FROM knowledge_collections WHERE id = $1', [id]);
+    if (rowCount === 0) return reply.code(404).send({ error: 'Coleção não encontrada.' });
+    return { ok: true };
+  });
+
+  app.delete('/knowledge/chunks/:chunkId', { preHandler: [app.requireAdmin] }, async (request, reply) => {
+    const { chunkId } = request.params as { chunkId: string };
+    const { rowCount } = await query('DELETE FROM knowledge_chunks WHERE id = $1', [chunkId]);
+    if (rowCount === 0) return reply.code(404).send({ error: 'Documento não encontrado.' });
+    return { ok: true };
+  });
 }
