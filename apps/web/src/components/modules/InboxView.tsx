@@ -344,9 +344,9 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
   }
 
   return (
-    <div className="grid h-full min-h-[600px] grid-cols-1 overflow-hidden rounded-2xl border border-[#ECEEF2] bg-white lg:grid-cols-12">
+    <div className="grid h-full min-h-0 grid-cols-1 overflow-hidden rounded-2xl border border-[#ECEEF2] bg-white lg:grid-cols-12">
       {/* COLUNA 1: Lista de Conversas (Pessoais vs Grupos) */}
-      <div className="flex flex-col border-b border-[#ECEEF2] bg-white lg:col-span-3 lg:border-r lg:border-b-0">
+      <div className="flex h-full min-h-0 flex-col border-b border-[#ECEEF2] bg-white lg:col-span-3 lg:border-r lg:border-b-0">
         <div className="space-y-3 border-b border-[#ECEEF2] p-3.5">
           {/* Busca */}
           <div className="relative">
@@ -429,7 +429,7 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
         </div>
 
         {/* Lista */}
-        <div className="flex-1 divide-y divide-[#F3F4F6] overflow-y-auto">
+        <div className="min-h-0 flex-1 divide-y divide-[#F3F4F6] overflow-y-auto">
           {filteredConversations.length === 0 ? (
             <div className="p-8 text-center text-[12.5px] text-[#6B7280]">
               Nenhuma conversa em {scopeTab === 'groups' ? 'Grupos' : 'Pessoais'}.
@@ -493,7 +493,7 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
       </div>
 
       {/* COLUNA 2: Chat Central Formatado */}
-      <div className="flex flex-col bg-[#F8F9FB] lg:col-span-6">
+      <div className="flex h-full min-h-0 flex-col bg-[#F8F9FB] lg:col-span-6">
         {!activeConversation ? (
           <div className="flex flex-1 items-center justify-center p-8 text-[13.5px] text-[#6B7280]">
             Selecione uma conversa ao lado para iniciar o atendimento.
@@ -597,7 +597,7 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
             )}
 
             {/* Thread de Mensagens Formatadas */}
-            <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
               {activeConversation.messages.map((msg, idx) => {
                 const prevMsg = idx > 0 ? activeConversation.messages[idx - 1] : null;
                 const currentDay = formatDayLabel(msg.created_at);
@@ -774,7 +774,7 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
       </div>
 
       {/* COLUNA 3: Painel Direito (Detalhes do Contato & Tags) */}
-      <div className="hidden flex-col gap-4 overflow-y-auto border-l border-[#ECEEF2] bg-white p-4 lg:col-span-3 lg:flex">
+      <div className="hidden h-full min-h-0 flex-col gap-4 overflow-y-auto border-l border-[#ECEEF2] bg-white p-4 lg:col-span-3 lg:flex">
         {activeConversation ? (
           <>
             {/* Card Contato */}

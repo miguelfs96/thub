@@ -185,7 +185,7 @@ export function App() {
         casesCount={counts.cases}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Header
           activeModule={activeModule}
           user={user}
@@ -199,7 +199,13 @@ export function App() {
           }}
         />
 
-        <main className="flex-1 overflow-y-auto px-6 py-5">
+        <main
+          className={
+            activeModule === 'inbox'
+              ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-4'
+              : 'min-h-0 flex-1 overflow-y-auto px-6 py-5'
+          }
+        >
           {renderModule()}
         </main>
       </div>
