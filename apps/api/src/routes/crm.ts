@@ -36,6 +36,7 @@ const quickReplySchema = z.object({
 const taskSchema = z.object({
   contact_id: z.string().uuid().optional().nullable(),
   deal_id: z.string().uuid().optional().nullable(),
+  assigned_user_id: z.string().uuid().optional().nullable(),
   title: z.string().min(2),
   task_type: z.enum(['follow_up', 'meeting', 'call', 'task']).default('task'),
   due_at: z.string().optional().nullable(),
@@ -45,6 +46,7 @@ const updateTaskSchema = z.object({
   status: z.enum(['pending', 'done']).optional(),
   title: z.string().min(2).optional(),
   due_at: z.string().optional().nullable(),
+  assigned_user_id: z.string().uuid().optional().nullable(),
 });
 
 export async function crmRoutes(app: FastifyInstance) {
@@ -241,7 +243,7 @@ export async function crmRoutes(app: FastifyInstance) {
       [
         d.contact_id ?? null,
         d.deal_id ?? null,
-        request.user.id,
+        d.assigned_user_id ?? request.user.id,
         d.title,
         d.task_type,
         d.due_at ?? null,
@@ -261,10 +263,11 @@ export async function crmRoutes(app: FastifyInstance) {
       `UPDATE crm_tasks
        SET status = COALESCE($1, status),
            title = COALESCE($2, title),
-           due_at = COALESCE($3, due_at)
-       WHERE id = $4
+           due_at = COALESCE($3, due_at),
+           assigned_user_id = COALESCE($4, assigned_user_id)
+       WHERE id = $5
        RETURNING *`,
-      [d.status ?? null, d.title ?? null, d.due_at ?? null, id]
+      [d.status ?? null, d.title ?? null, d.due_at ?? null, d.assigned_user_id ?? null, id]
     );
     if (rowCount === 0) return reply.code(404).send({ error: 'Tarefa não encontrada.' });
     return { task: rows[0] };
