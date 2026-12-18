@@ -11,17 +11,22 @@ import {
   Users,
   Cpu,
   QrCode,
-  Sparkles,
-  PanelLeftClose,
   Kanban,
   Calendar,
   Zap,
+  Bell,
+  LogOut,
 } from 'lucide-react';
 import { NAV_ITEMS, type ModuleId } from '../../types/navigation';
+import type { AuthUserInfo } from '../../lib/api';
 
 interface SidebarProps {
   activeModule: ModuleId;
   onSelectModule: (id: ModuleId) => void;
+  user: AuthUserInfo;
+  onLogout: () => void;
+  onOpenCases: () => void;
+  collapsed: boolean;
   inboxCount?: number;
   casesCount?: number;
 }
@@ -45,17 +50,37 @@ const ICONS: Record<ModuleId, React.ComponentType<{ className?: string }>> = {
 
 const MENU_IDS: ModuleId[] = ['dashboard', 'inbox', 'ai-cases'];
 const CRM_IDS: ModuleId[] = ['kanban', 'tasks', 'quick-replies'];
-const STUDIO_IDS: ModuleId[] = ['agents', 'routers', 'followups', 'channels', 'tools', 'knowledge', 'team', 'providers'];
+const STUDIO_IDS: ModuleId[] = [
+  'agents',
+  'routers',
+  'followups',
+  'channels',
+  'tools',
+  'knowledge',
+  'team',
+  'providers',
+];
 
 export function Sidebar({
   activeModule,
   onSelectModule,
+  user,
+  onLogout,
+  onOpenCases,
+  collapsed,
   inboxCount = 0,
   casesCount = 0,
 }: SidebarProps) {
   const menuItems = NAV_ITEMS.filter((item) => MENU_IDS.includes(item.id));
   const crmItems = NAV_ITEMS.filter((item) => CRM_IDS.includes(item.id));
   const studioItems = NAV_ITEMS.filter((item) => STUDIO_IDS.includes(item.id));
+
+  const initials = user.name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('');
 
   const renderItem = (item: (typeof NAV_ITEMS)[number]) => {
     const Icon = ICONS[item.id];
@@ -69,36 +94,37 @@ export function Sidebar({
           ? casesCount > 0
             ? casesCount
             : undefined
-          : item.badge;
+          : undefined;
 
     return (
       <button
         key={item.id}
         type="button"
+        title={collapsed ? item.label : undefined}
         onClick={() => onSelectModule(item.id)}
-        className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[13.5px] transition-all duration-150 ${
+        className={`group flex w-full items-center ${
+          collapsed ? 'justify-center px-2' : 'justify-between px-2.5'
+        } rounded-lg py-2 text-[13px] transition-colors ${
           isActive
-            ? 'bg-white font-semibold text-[#111827] shadow-[0_1px_3px_rgba(17,24,39,0.06)] ring-1 ring-[#E5E7EB]/80'
-            : 'font-medium text-[#6B7280] hover:bg-white/60 hover:text-[#111827]'
+            ? 'bg-[#EEF2FF] font-semibold text-[#4F6BFF]'
+            : 'font-medium text-[#4B5563] hover:bg-[#ECEEF2]/80 hover:text-[#111827]'
         }`}
       >
-        <span className="flex items-center gap-3">
+        <span className="flex items-center gap-2.5 truncate">
           <Icon
-            className={`h-[17px] w-[17px] transition-colors ${
-              isActive ? 'text-[#4F6BFF]' : 'text-[#9CA3AF] group-hover:text-[#374151]'
+            className={`h-4 w-4 shrink-0 ${
+              isActive ? 'text-[#4F6BFF]' : 'text-[#6B7280] group-hover:text-[#111827]'
             }`}
           />
-          <span>{item.label}</span>
+          {!collapsed && <span className="truncate">{item.label}</span>}
         </span>
 
-        {dynamicBadge !== undefined && (
+        {!collapsed && dynamicBadge !== undefined && (
           <span
-            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-              isActive
-                ? 'bg-[#EEF2FF] text-[#4F6BFF]'
-                : item.id === 'ai-cases'
-                  ? 'bg-[#FEE2E2] text-[#DC2626]'
-                  : 'bg-[#E5E7EB]/80 text-[#4B5563]'
+            className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums ${
+              item.id === 'ai-cases'
+                ? 'bg-[#FEE2E2] text-[#DC2626]'
+                : 'bg-[#E0E7FF] text-[#4F6BFF]'
             }`}
           >
             {dynamicBadge}
@@ -109,70 +135,113 @@ export function Sidebar({
   };
 
   return (
-    <aside className="flex h-full min-h-0 w-[248px] shrink-0 flex-col justify-between overflow-y-auto border-r border-[#E8EAEE] bg-[#F4F5F7] px-3.5 py-4">
-      <div className="space-y-6">
-        {/* Brand Header */}
-        <div className="flex items-center justify-between px-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#5B7BFF] to-[#3B55E6] text-white shadow-sm">
-              <span className="text-[15px] font-extrabold tracking-tight">O</span>
+    <aside
+      className={`flex h-full min-h-0 shrink-0 flex-col justify-between bg-[#F4F5F7] transition-all duration-200 ${
+        collapsed ? 'w-[66px] px-2 py-3.5' : 'w-[236px] px-3 py-3.5'
+      }`}
+    >
+      {/* Topo: Brand + Sino de Notificação */}
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div
+          className={`mb-4 flex items-center ${
+            collapsed ? 'justify-center' : 'justify-between px-1.5'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#5B7BFF] to-[#3B55E6] text-white shadow-2xs">
+              <span className="text-[13px] font-extrabold">O</span>
             </div>
-            <span className="text-[18px] font-bold tracking-tight text-[#111827]">
-              OmniHub
-            </span>
+            {!collapsed && (
+              <span className="text-[15px] font-bold tracking-tight text-[#111827]">
+                OmniHub
+              </span>
+            )}
           </div>
-          <span className="rounded-lg p-1.5 text-[#9CA3AF]">
-            <PanelLeftClose className="h-4 w-4" />
-          </span>
+
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={onOpenCases}
+              title="Notificações / Casos da IA"
+              className="relative rounded-lg p-1.5 text-[#6B7280] hover:bg-white hover:text-[#111827]"
+            >
+              <Bell className="h-4 w-4" />
+              {casesCount > 0 && (
+                <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
+              )}
+            </button>
+          )}
         </div>
 
-        {/* MENU Section */}
-        <div>
-          <div className="mb-1.5 px-3 text-[10.5px] font-bold tracking-wider text-[#9CA3AF] uppercase">
-            Atendimento
+        {/* Navegação com rolagem interna */}
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-0.5">
+          <div>
+            {!collapsed && (
+              <div className="mb-1 px-2.5 text-[11px] font-semibold text-[#9CA3AF]">
+                Atendimento
+              </div>
+            )}
+            <nav className="space-y-0.5">{menuItems.map(renderItem)}</nav>
           </div>
-          <nav className="space-y-0.5" aria-label="Menu principal">
-            {menuItems.map(renderItem)}
-          </nav>
-        </div>
 
-        {/* CRM Section */}
-        <div>
-          <div className="mb-1.5 px-3 text-[10.5px] font-bold tracking-wider text-[#9CA3AF] uppercase">
-            CRM &amp; Vendas
+          <div>
+            {!collapsed && (
+              <div className="mb-1 px-2.5 text-[11px] font-semibold text-[#9CA3AF]">
+                CRM &amp; Vendas
+              </div>
+            )}
+            <nav className="space-y-0.5">{crmItems.map(renderItem)}</nav>
           </div>
-          <nav className="space-y-0.5" aria-label="CRM">
-            {crmItems.map(renderItem)}
-          </nav>
-        </div>
 
-        {/* STUDIO & SISTEMA Section */}
-        <div>
-          <div className="mb-1.5 px-3 text-[10.5px] font-bold tracking-wider text-[#9CA3AF] uppercase">
-            Agentes &amp; Sistema
+          <div>
+            {!collapsed && (
+              <div className="mb-1 px-2.5 text-[11px] font-semibold text-[#9CA3AF]">
+                Configurações
+              </div>
+            )}
+            <nav className="space-y-0.5">{studioItems.map(renderItem)}</nav>
           </div>
-          <nav className="space-y-0.5" aria-label="Studio e sistema">
-            {studioItems.map(renderItem)}
-          </nav>
         </div>
       </div>
 
-      {/* Bottom Card (estilo "Go Pro!" branco com botão azul da imagem) */}
-      <div className="mt-6 rounded-2xl border border-[#E8EAEE] bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
-        <div className="text-[14px] font-bold text-[#111827]">
-          Stack Dedicada
-        </div>
-        <p className="mt-1 text-[11.5px] leading-relaxed text-[#6B7280]">
-          PostgreSQL + pgvector, BullMQ e multi-provider prontos para operação.
-        </p>
-        <button
-          type="button"
-          onClick={() => onSelectModule('providers')}
-          className="mt-3.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#4F6BFF] px-3 py-2.5 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#3E58E6]"
+      {/* Rodapé da Sidebar: Conta do Usuário (estilo Dokploy) */}
+      <div className="mt-3 border-t border-[#E5E7EB] pt-3">
+        <div
+          className={`flex items-center ${
+            collapsed ? 'justify-center' : 'justify-between gap-2 px-1'
+          }`}
         >
-          <Sparkles className="h-3.5 w-3.5" />
-          Configurar Providers
-        </button>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E0E7FF] text-[11px] font-bold text-[#4F6BFF]">
+              {initials || 'AD'}
+            </div>
+            {!collapsed && (
+              <div className="min-w-0">
+                <div className="truncate text-[12.5px] font-semibold text-[#111827]">
+                  {user.name}
+                </div>
+                <div className="truncate text-[11px] text-[#6B7280]">{user.email}</div>
+              </div>
+            )}
+          </div>
+
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={onLogout}
+              title="Sair"
+              className="shrink-0 rounded-lg p-1.5 text-[#6B7280] hover:bg-[#FEE2E2] hover:text-[#DC2626]"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        {!collapsed && (
+          <div className="mt-2 px-1 text-[10.5px] text-[#9CA3AF]">
+            Versão v0.1.0
+          </div>
+        )}
       </div>
     </aside>
   );

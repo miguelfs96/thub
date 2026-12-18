@@ -35,7 +35,9 @@ interface ToastNotification {
 
 function playNotificationPing() {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     const osc = ctx.createOscillator();
@@ -58,11 +60,30 @@ export function App() {
     getAuthToken() ? getAuthUser() : null
   );
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
+  const [navHistory, setNavHistory] = useState<ModuleId[]>(['dashboard']);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [selectedInboxConversationId, setSelectedInboxConversationId] = useState<string | null>(null);
   const [globalSearch, setGlobalSearch] = useState('');
   const [realtimeTick, setRealtimeTick] = useState(0);
   const [counts, setCounts] = useState({ inbox: 0, cases: 0 });
   const [toasts, setToasts] = useState<ToastNotification[]>([]);
+
+  const navigateTo = (target: ModuleId) => {
+    setActiveModule(target);
+    setNavHistory((prev) => {
+      if (prev[prev.length - 1] === target) return prev;
+      return [...prev, target].slice(-5);
+    });
+  };
+
+  const handleGoBack = () => {
+    setNavHistory((prev) => {
+      if (prev.length <= 1) return prev;
+      const next = prev.slice(0, -1);
+      setActiveModule(next[next.length - 1]);
+      return next;
+    });
+  };
 
   useEffect(() => {
     const onUnauthorized = () => setUser(null);
@@ -70,7 +91,6 @@ export function App() {
     return () => window.removeEventListener('omnihub:unauthorized', onUnauthorized);
   }, []);
 
-  // Carrega contagens reais para os badges da Sidebar
   useEffect(() => {
     if (!user) return;
     apiFetch<{ counts: { active_inbox: number; open_cases: number } }>('/dashboard/summary')
@@ -83,7 +103,6 @@ export function App() {
       .catch(() => {});
   }, [user, realtimeTick]);
 
-  // Conexão SSE em tempo real + Notificações
   useEffect(() => {
     if (!user) return;
     const token = getAuthToken();
@@ -98,9 +117,7 @@ export function App() {
     es.addEventListener('realtime', (evt) => {
       setRealtimeTick((t) => t + 1);
       try {
-        const parsed = JSON.parse((evt as MessageEvent).data) as {
-          type?: string;
-        };
+        const parsed = JSON.parse((evt as MessageEvent).data) as { type?: string };
 
         if (parsed.type === 'message.created' || parsed.type === 'ai_case.created') {
           const isCase = parsed.type === 'ai_case.created';
@@ -143,7 +160,7 @@ export function App() {
           <DashboardView
             globalSearch={globalSearch}
             realtimeTick={realtimeTick}
-            onNavigate={setActiveModule}
+            onNavigate={navigateTo}
           />
         );
       case 'inbox':
@@ -152,14 +169,14 @@ export function App() {
             globalSearch={globalSearch}
             realtimeTick={realtimeTick}
             initialConversationId={selectedInboxConversationId}
-            onNavigateToCases={() => setActiveModule('ai-cases')}
+            onNavigateToCases={() => navigateTo('ai-cases')}
           />
         );
       case 'ai-cases':
         return (
           <AiCasesView
             globalSearch={globalSearch}
-            onOpenInbox={() => setActiveModule('inbox')}
+            onOpenInbox={() => navigateTo('inbox')}
           />
         );
       case 'agents':
@@ -183,7 +200,7 @@ export function App() {
           <KanbanView
             onOpenConversation={(conversationId) => {
               setSelectedInboxConversationId(conversationId);
-              setActiveModule('inbox');
+              navigateTo('inbox');
             }}
           />
         );
@@ -195,36 +212,41 @@ export function App() {
   };
 
   return (
-    <div className="flex h-dvh w-screen overflow-hidden bg-[#F8F9FB]">
+    <div className="flex h-dvh w-screen overflow-hidden bg-[#F4F5F7]">
       <Sidebar
         activeModule={activeModule}
-        onSelectModule={setActiveModule}
+        onSelectModule={navigateTo}
+        user={user}
+        onLogout={() => {
+          clearAuthSession();
+          setUser(null);
+        }}
+        onOpenCases={() => navigateTo('ai-cases')}
+        collapsed={sidebarCollapsed}
         inboxCount={counts.inbox}
         casesCount={counts.cases}
       />
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col pr-2.5 pb-2.5">
         <Header
+          history={navHistory}
           activeModule={activeModule}
-          user={user}
+          onNavigate={navigateTo}
+          onGoBack={handleGoBack}
+          onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
           searchQuery={globalSearch}
           onSearchChange={setGlobalSearch}
-          onOpenSettings={() => setActiveModule('providers')}
-          onOpenCases={() => setActiveModule('ai-cases')}
-          onLogout={() => {
-            clearAuthSession();
-            setUser(null);
-          }}
         />
 
+        {/* Container arredondado direito (modelo Dokploy) */}
         <main
-          className={
+          className={`min-h-0 flex-1 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] shadow-[0_1px_3px_rgba(17,24,39,0.03)] ${
             activeModule === 'inbox'
-              ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-0'
+              ? 'flex flex-col p-0'
               : activeModule === 'kanban'
-                ? 'flex min-h-0 flex-1 flex-col overflow-hidden px-6 pt-5 pb-3'
-                : 'min-h-0 flex-1 overflow-y-auto px-6 py-5'
-          }
+                ? 'flex flex-col px-6 pt-5 pb-3'
+                : 'overflow-y-auto px-6 py-5'
+          }`}
         >
           {renderModule()}
         </main>
@@ -237,7 +259,7 @@ export function App() {
             <div
               key={toast.id}
               onClick={() => {
-                setActiveModule(toast.target);
+                navigateTo(toast.target);
                 setToasts((prev) => prev.filter((t) => t.id !== toast.id));
               }}
               className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#C7D2FE] bg-white p-4 shadow-[0_14px_32px_-8px_rgba(79,107,255,0.28)] transition-transform hover:-translate-y-0.5"
