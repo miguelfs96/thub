@@ -14,6 +14,10 @@ const reactSchema = z.object({
   emoji: z.string().max(16),
 });
 
+const toggleAiSchema = z.object({
+  enabled: z.boolean(),
+});
+
 const tagsSchema = z.object({
   tags: z.array(z.string().min(1).max(40)),
 });
@@ -334,6 +338,69 @@ export async function conversationRoutes(app: FastifyInstance) {
       type: 'conversation.updated',
       conversationId: id,
       payload: { status: 'ai_active' },
+      timestamp: new Date().toISOString(),
+    });
+
+    return { conversation: updated };
+  });
+
+  app.post('/conversations/:id/toggle-ai', { preHandler: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = toggleAiSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'Valor enabled inválido.' });
+    }
+
+    const enabled = parsed.data.enabled;
+
+    const updated = await withTransaction(async (client) => {
+      let agentId: string | null = null;
+      if (enabled) {
+        const { rows: defaultAgent } = await client.query<{ id: string }>(
+          'SELECT id FROM ai_agents WHERE is_default = TRUE AND is_active = TRUE LIMIT 1'
+        );
+        agentId = defaultAgent[0]?.id ?? null;
+      }
+
+      const { rows } = await client.query(
+        `UPDATE conversations
+         SET ai_enabled = $1,
+             status = CASE
+               WHEN $1 = TRUE THEN 'ai_active'
+               WHEN status = 'ai_active' THEN 'waiting_human'
+               ELSE status
+             END,
+             current_agent_id = COALESCE(current_agent_id, $2),
+             assigned_user_id = CASE WHEN $1 = TRUE THEN NULL ELSE assigned_user_id END,
+             updated_at = NOW()
+         WHERE id = $3
+         RETURNING *`,
+        [enabled, agentId, id]
+      );
+
+      if (!rows[0]) return null;
+
+      await client.query(
+        `INSERT INTO messages (conversation_id, sender_type, sender_user_id, content, metadata_json)
+         VALUES ($1, 'system', $2, $3, '{"source":"toggle_ai"}'::jsonb)`,
+        [
+          id,
+          request.user.id,
+          enabled
+            ? `IA habilitada nesta conversa por ${request.user.name}.`
+            : `IA silenciada nesta conversa por ${request.user.name}.`,
+        ]
+      );
+
+      return rows[0];
+    });
+
+    if (!updated) return reply.code(404).send({ error: 'Conversa não encontrada.' });
+
+    await publishRealtimeEvent({
+      type: 'conversation.updated',
+      conversationId: id,
+      payload: { ai_enabled: enabled, status: updated.status },
       timestamp: new Date().toISOString(),
     });
 

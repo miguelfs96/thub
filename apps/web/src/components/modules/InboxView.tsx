@@ -194,6 +194,10 @@ export function InboxView({
   const [quickReplies, setQuickReplies] = useState<Array<{ id: string; shortcut: string; title: string; content: string }>>([]);
   const [showQuickReplies, setShowQuickReplies] = useState(false);
   const [dealCreatedMsg, setDealCreatedMsg] = useState(false);
+  const [aiControl, setAiControl] = useState<{ reply_personal: boolean; reply_groups: boolean }>({
+    reply_personal: true,
+    reply_groups: false,
+  });
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -210,6 +214,9 @@ export function InboxView({
     if (!getAuthToken()) return;
     apiFetch<{ quickReplies: Array<{ id: string; shortcut: string; title: string; content: string }> }>('/quick-replies')
       .then((res) => setQuickReplies(res.quickReplies ?? []))
+      .catch(() => {});
+    apiFetch<{ reply_personal: boolean; reply_groups: boolean }>('/settings/ai-control')
+      .then((res) => setAiControl(res))
       .catch(() => {});
   }, []);
 
@@ -483,6 +490,38 @@ export function InboxView({
     setNewTag('');
   }
 
+  async function handleToggleGlobalAi(field: 'reply_personal' | 'reply_groups') {
+    const next = { ...aiControl, [field]: !aiControl[field] };
+    setAiControl(next);
+    if (getAuthToken()) {
+      await apiFetch('/settings/ai-control', {
+        method: 'PATCH',
+        body: JSON.stringify({ [field]: next[field] }),
+      }).catch(() => {});
+    }
+  }
+
+  async function handleToggleConversationAi(enabled: boolean) {
+    if (!activeConversation) return;
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === activeConversation.id
+          ? {
+              ...c,
+              ai_enabled: enabled,
+              status: enabled ? 'ai_active' : c.status === 'ai_active' ? 'waiting_human' : c.status,
+            }
+          : c
+      )
+    );
+    if (getAuthToken()) {
+      await apiFetch(`/conversations/${activeConversation.id}/toggle-ai`, {
+        method: 'POST',
+        body: JSON.stringify({ enabled }),
+      }).catch(() => {});
+    }
+  }
+
   async function handleSendToKanban() {
     if (!activeConversation || !getAuthToken()) return;
     try {
@@ -588,6 +627,37 @@ export function InboxView({
                 {tab.label}
               </button>
             ))}
+          </div>
+
+          {/* Controle Global da IA: Pessoais vs Grupos */}
+          <div className="flex items-center justify-between gap-1.5 rounded-xl border border-[#ECEEF2] bg-[#F8F9FB] p-1 text-[11px]">
+            <button
+              type="button"
+              onClick={() => void handleToggleGlobalAi('reply_personal')}
+              title="Habilitar ou desabilitar IA automaticamente em chats pessoais"
+              className={`flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1 font-semibold transition-colors ${
+                aiControl.reply_personal
+                  ? 'bg-[#EEF2FF] text-[#4F6BFF]'
+                  : 'bg-white text-[#9CA3AF]'
+              }`}
+            >
+              <Bot className="h-3 w-3" />
+              <span>Pessoais: {aiControl.reply_personal ? 'ON' : 'OFF'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleToggleGlobalAi('reply_groups')}
+              title="Grupos ignorados por padrão. Clique para habilitar ou desabilitar IA em grupos"
+              className={`flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1 font-semibold transition-colors ${
+                aiControl.reply_groups
+                  ? 'bg-[#EEF2FF] text-[#4F6BFF]'
+                  : 'bg-white text-[#9CA3AF]'
+              }`}
+            >
+              <Users className="h-3 w-3" />
+              <span>Grupos: {aiControl.reply_groups ? 'ON' : 'OFF'}</span>
+            </button>
           </div>
         </div>
 
@@ -697,6 +767,37 @@ export function InboxView({
               </div>
 
               <div className="flex items-center gap-1.5">
+                {activeConversation.status !== 'closed' && (() => {
+                  const isAiOnForConv =
+                    activeConversation.ai_enabled !== null &&
+                    activeConversation.ai_enabled !== undefined
+                      ? activeConversation.ai_enabled
+                      : activeConversation.is_group
+                        ? aiControl.reply_groups
+                        : aiControl.reply_personal;
+                  const activeAndRunning = isAiOnForConv && activeConversation.status === 'ai_active';
+
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleConversationAi(!activeAndRunning)}
+                      title={
+                        activeAndRunning
+                          ? 'IA ativa nesta conversa — clique para silenciar/pausar'
+                          : 'IA desligada nesta conversa — clique para habilitar'
+                      }
+                      className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11.5px] font-semibold transition-colors ${
+                        activeAndRunning
+                          ? 'border-[#4F6BFF]/30 bg-[#EEF2FF] text-[#4F6BFF] hover:bg-[#E0E7FF]'
+                          : 'border-[#E5E7EB] bg-[#F8F9FB] text-[#6B7280] hover:border-[#4F6BFF]/40 hover:text-[#4F6BFF]'
+                      }`}
+                    >
+                      <Bot className="h-3.5 w-3.5" />
+                      {activeAndRunning ? 'IA: Ligada' : 'IA: Desligada'}
+                    </button>
+                  );
+                })()}
+
                 {(activeConversation.status === 'human_assigned' ||
                   activeConversation.status === 'waiting_human') && (
                   <button

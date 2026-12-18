@@ -39,6 +39,7 @@ export interface InboxConversation {
   contact_tags?: string[];
   channel: ChannelType;
   status: ConversationStatus;
+  ai_enabled?: boolean | null;
   agent_name?: string;
   queue_name?: string;
   assigned_user_name?: string;

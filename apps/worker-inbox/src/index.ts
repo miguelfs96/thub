@@ -79,14 +79,21 @@ const worker = new Worker<InboxEventJob>(
         id: string;
         status: string;
         current_agent_id: string | null;
+        ai_enabled: boolean | null;
       }>(
-        `SELECT id, status, current_agent_id
+        `SELECT id, status, current_agent_id, ai_enabled
          FROM conversations
          WHERE contact_id = $1 AND status <> 'closed'
          ORDER BY created_at DESC
          LIMIT 1`,
         [contact.id]
       );
+
+      // Carregar regra global de resposta da IA (ignorar grupos por padrão)
+      const { rows: settingRows } = await client.query<{
+        value_json: { reply_personal?: boolean; reply_groups?: boolean };
+      }>("SELECT value_json FROM system_settings WHERE key = 'ai_control' LIMIT 1");
+      const aiControl = settingRows[0]?.value_json ?? { reply_personal: true, reply_groups: false };
 
       let conversation = existingConvs[0];
       if (!conversation) {
@@ -96,18 +103,25 @@ const worker = new Worker<InboxEventJob>(
           contactTags: Array.isArray(contact.tags_json) ? contact.tags_json : [],
         });
 
+        // Se for grupo e reply_groups estiver false, inicia aguardando humano (IA desligada)
+        const allowAiByGlobal = data.isGroup
+          ? Boolean(aiControl.reply_groups)
+          : aiControl.reply_personal !== false;
+        const initialStatus = allowAiByGlobal ? route.status : 'waiting_human';
+
         const { rows: createdConvs } = await client.query<{
           id: string;
           status: string;
           current_agent_id: string | null;
+          ai_enabled: boolean | null;
         }>(
           `INSERT INTO conversations (
             contact_id, channel, current_agent_id, queue_id, status,
             last_customer_message_at, last_message_at
           )
           VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
-          RETURNING id, status, current_agent_id`,
-          [contact.id, data.channel, route.agentId, route.queueId, route.status]
+          RETURNING id, status, current_agent_id, ai_enabled`,
+          [contact.id, data.channel, route.agentId, route.queueId, initialStatus]
         );
         conversation = createdConvs[0];
       } else {
@@ -187,12 +201,20 @@ const worker = new Worker<InboxEventJob>(
         [conversation.id]
       );
 
+      const allowAiBySetting =
+        conversation.ai_enabled !== null
+          ? conversation.ai_enabled
+          : data.isGroup
+            ? Boolean(aiControl.reply_groups)
+            : aiControl.reply_personal !== false;
+
       return {
         conversationId: conversation.id,
         status: conversation.status,
         agentId: conversation.current_agent_id,
         messageId: savedMsgs[0].id,
         duplicated: false,
+        shouldRunAi: conversation.status === 'ai_active' && Boolean(conversation.current_agent_id) && allowAiBySetting,
       };
     });
 
@@ -211,8 +233,8 @@ const worker = new Worker<InboxEventJob>(
       })
     );
 
-    // 6. Bloqueio automático: só aciona a IA se a conversa estiver em `ai_active`
-    if (result.status === 'ai_active' && result.agentId) {
+    // 6. Bloqueio automático: só aciona a IA se status=ai_active e permitido pela regra (pessoal/grupo/conversa)
+    if (result.shouldRunAi && result.agentId) {
       await aiQueue.add('run-agent', {
         conversationId: result.conversationId,
         agentId: result.agentId,
@@ -220,7 +242,7 @@ const worker = new Worker<InboxEventJob>(
       });
     } else {
       console.log(
-        `[worker-inbox] IA bloqueada para conversa ${result.conversationId} (status=${result.status}).`
+        `[worker-inbox] IA não acionada para conversa ${result.conversationId} (status=${result.status}, shouldRunAi=${result.shouldRunAi}).`
       );
     }
   },
