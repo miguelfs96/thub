@@ -1,5 +1,17 @@
 import type { ChannelType, ConversationStatus } from '@omnihub/shared';
 
+export interface MessageReaction {
+  emoji: string;
+  from: 'client' | 'human';
+  user_name?: string;
+}
+
+export interface QuotedMessageMeta {
+  id?: string;
+  content: string;
+  sender_type?: string;
+}
+
 export interface InboxMessage {
   id: string;
   conversation_id: string;
@@ -7,7 +19,14 @@ export interface InboxMessage {
   sender_name?: string;
   content: string;
   media_url?: string | null;
-  metadata_json?: { internal_note?: boolean; source?: string };
+  metadata_json?: {
+    internal_note?: boolean;
+    source?: string;
+    media_type?: string;
+    media_filename?: string;
+    quoted_message?: QuotedMessageMeta;
+    reactions?: MessageReaction[];
+  };
   created_at: string;
 }
 

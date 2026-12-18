@@ -26,6 +26,7 @@ async function dispatchViaWaha(job: OutboundMessageJob): Promise<{ externalMessa
       session,
       chatId,
       text: job.content,
+      ...(job.replyToExternalId ? { reply_to: job.replyToExternalId } : {}),
     }),
     signal: AbortSignal.timeout(12_000),
   });

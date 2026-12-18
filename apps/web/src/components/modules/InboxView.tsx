@@ -15,9 +15,13 @@ import {
   X,
   CheckCheck,
   StickyNote,
+  Reply,
+  SmilePlus,
+  FileText,
+  Download,
 } from 'lucide-react';
 import type { ConversationStatus } from '@omnihub/shared';
-import { apiFetch, getAuthToken, type InboxConversation } from '../../lib/api';
+import { apiFetch, getAuthToken, type InboxConversation, type InboxMessage } from '../../lib/api';
 import { INITIAL_INBOX_CONVERSATIONS } from '../../data/mockInbox';
 import { formatDayLabel, formatRichMessage, formatShortTime } from '../../lib/formatMessage';
 
@@ -45,6 +49,72 @@ const CHANNEL_LABEL: Record<'whatsapp' | 'instagram' | 'messenger', { label: str
 };
 
 const SUGGESTED_TAGS = ['orçamento', 'dúvida', 'pós-venda', 'urgente', 'retorno'];
+const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+function resolveMediaUrl(rawUrl?: string | null): string | null {
+  if (!rawUrl) return null;
+  if (rawUrl.startsWith('/api/whatsapp/waha/media')) {
+    const token = getAuthToken();
+    if (!token) return rawUrl;
+    const sep = rawUrl.includes('?') ? '&' : '?';
+    return `${rawUrl}${sep}token=${encodeURIComponent(token)}`;
+  }
+  return rawUrl;
+}
+
+function MessageMedia({ msg, isHuman }: { msg: InboxMessage; isHuman: boolean }) {
+  const url = resolveMediaUrl(msg.media_url);
+  if (!url) return null;
+
+  const mime = msg.metadata_json?.media_type ?? '';
+  const filename = msg.metadata_json?.media_filename ?? 'Arquivo';
+
+  if (mime.startsWith('audio/')) {
+    return (
+      <audio controls className="mb-2 max-w-full">
+        <source src={url} type={mime} />
+      </audio>
+    );
+  }
+
+  if (mime.startsWith('video/')) {
+    return (
+      <video controls className="mb-2 max-h-60 rounded-xl">
+        <source src={url} type={mime} />
+      </video>
+    );
+  }
+
+  if (!mime || mime.startsWith('image/')) {
+    return (
+      <a href={url} target="_blank" rel="noopener noreferrer" className="mb-2 block">
+        <img
+          src={url}
+          alt={filename}
+          className="max-h-60 rounded-xl object-cover transition-opacity hover:opacity-90"
+        />
+      </a>
+    );
+  }
+
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      download={filename}
+      className={`mb-2 flex items-center gap-2.5 rounded-xl border px-3 py-2 text-[12px] font-semibold transition-colors ${
+        isHuman
+          ? 'border-white/25 bg-white/15 text-white hover:bg-white/25'
+          : 'border-[#E5E7EB] bg-[#F8F9FB] text-[#111827] hover:bg-[#EEF2FF]'
+      }`}
+    >
+      <FileText className="h-4 w-4 shrink-0" />
+      <span className="truncate">{filename}</span>
+      <Download className="ml-auto h-3.5 w-3.5 shrink-0" />
+    </a>
+  );
+}
 
 function getInitials(name: string): string {
   return name
@@ -109,6 +179,8 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
   const [localSearch, setLocalSearch] = useState('');
   const [draft, setDraft] = useState('');
   const [composerMode, setComposerMode] = useState<'reply' | 'note'>('reply');
+  const [replyingTo, setReplyingTo] = useState<InboxMessage | null>(null);
+  const [reactPickerMsgId, setReactPickerMsgId] = useState<string | null>(null);
   const [newTag, setNewTag] = useState('');
   const [sending, setSending] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -218,17 +290,22 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
     if (!activeConversation || !draft.trim() || sending) return;
     const text = draft.trim();
     const isInternalNote = composerMode === 'note';
+    const quoted = replyingTo;
     setDraft('');
+    setReplyingTo(null);
     setSending(true);
 
     const tempId = `local-${Date.now()}`;
-    const newMsg = {
+    const newMsg: InboxMessage = {
       id: tempId,
       conversation_id: activeConversation.id,
-      sender_type: isInternalNote ? ('system' as const) : ('human' as const),
+      sender_type: isInternalNote ? 'system' : 'human',
       sender_name: 'Você',
       content: text,
-      metadata_json: isInternalNote ? { internal_note: true } : {},
+      metadata_json: {
+        ...(isInternalNote ? { internal_note: true } : {}),
+        ...(quoted ? { quoted_message: { id: quoted.id, content: quoted.content } } : {}),
+      },
       created_at: new Date().toISOString(),
     };
 
@@ -252,7 +329,11 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
         `/conversations/${activeConversation.id}/messages`,
         {
           method: 'POST',
-          body: JSON.stringify({ content: text, is_internal_note: isInternalNote }),
+          body: JSON.stringify({
+            content: text,
+            is_internal_note: isInternalNote,
+            reply_to_message_id: !isInternalNote && quoted ? quoted.id : undefined,
+          }),
         }
       )
         .then((res) => {
@@ -271,6 +352,37 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
     }
 
     setSending(false);
+  }
+
+  async function handleReactMessage(msgId: string, emoji: string) {
+    if (!activeConversation) return;
+    setReactPickerMsgId(null);
+
+    setConversations((prev) =>
+      prev.map((c) => {
+        if (c.id !== activeConversation.id) return c;
+        return {
+          ...c,
+          messages: c.messages.map((m) => {
+            if (m.id !== msgId) return m;
+            const current = m.metadata_json?.reactions ?? [];
+            const filtered = current.filter((r) => r.from !== 'human');
+            const nextReactions = [...filtered, { emoji, from: 'human' as const }];
+            return {
+              ...m,
+              metadata_json: { ...(m.metadata_json ?? {}), reactions: nextReactions },
+            };
+          }),
+        };
+      })
+    );
+
+    if (getAuthToken()) {
+      await apiFetch(`/conversations/${activeConversation.id}/messages/${msgId}/react`, {
+        method: 'POST',
+        body: JSON.stringify({ emoji }),
+      }).catch(() => {});
+    }
   }
 
   async function handleTakeover() {
@@ -640,7 +752,7 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
                       </div>
                     ) : (
                       <div
-                        className={`flex items-end gap-2 ${
+                        className={`group relative flex items-end gap-2 ${
                           isContact ? 'justify-start' : 'justify-end'
                         }`}
                       >
@@ -654,51 +766,125 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
                           />
                         )}
 
-                        <div
-                          className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed shadow-xs ${
-                            isContact
-                              ? 'rounded-bl-sm border border-[#ECEEF2] bg-white text-[#111827]'
-                              : isAi
-                                ? 'rounded-br-sm bg-[#EEF2FF] text-[#1E293B] ring-1 ring-[#C7D2FE]'
-                                : 'rounded-br-sm bg-[#4F6BFF] text-white'
-                          }`}
-                        >
-                          {(isAi || isHuman) && (
+                        <div className="relative flex max-w-[78%] flex-col">
+                          {/* Ações rápidas ao passar o mouse (Responder / Reagir) */}
+                          <div
+                            className={`mb-1 hidden items-center gap-1 group-hover:flex ${
+                              isContact ? 'justify-start' : 'justify-end'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setReplyingTo(msg)}
+                              title="Responder mensagem"
+                              className="rounded-lg border border-[#E5E7EB] bg-white p-1 text-[#6B7280] shadow-xs hover:text-[#4F6BFF]"
+                            >
+                              <Reply className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setReactPickerMsgId((curr) => (curr === msg.id ? null : msg.id))
+                              }
+                              title="Reagir com emoji"
+                              className="rounded-lg border border-[#E5E7EB] bg-white p-1 text-[#6B7280] shadow-xs hover:text-[#4F6BFF]"
+                            >
+                              <SmilePlus className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+
+                          {reactPickerMsgId === msg.id && (
                             <div
-                              className={`mb-1 flex items-center gap-1 text-[10.5px] font-bold ${
-                                isAi ? 'text-[#4F6BFF]' : 'text-white/85'
+                              className={`mb-1.5 flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-white px-2 py-1 shadow-md ${
+                                isContact ? 'self-start' : 'self-end'
                               }`}
                             >
-                              {isAi && <Bot className="h-3 w-3" />}
-                              <span>
-                                {msg.sender_name ??
-                                  (isAi
-                                    ? activeConversation.agent_name ?? 'IA'
-                                    : 'Atendente')}
-                              </span>
+                              {QUICK_REACTIONS.map((emoji) => (
+                                <button
+                                  key={emoji}
+                                  type="button"
+                                  onClick={() => void handleReactMessage(msg.id, emoji)}
+                                  className="rounded-full px-1 text-[15px] transition-transform hover:scale-125"
+                                >
+                                  {emoji}
+                                </button>
+                              ))}
                             </div>
                           )}
 
-                          {msg.media_url && (
-                            <img
-                              src={msg.media_url}
-                              alt="Mídia recebida"
-                              className="mb-2 max-h-56 rounded-xl object-cover"
-                            />
-                          )}
-
-                          <div className="break-words">
-                            {formatRichMessage(msg.content, isHuman)}
-                          </div>
-
                           <div
-                            className={`mt-1 flex items-center justify-end gap-1 text-[10px] tabular-nums ${
-                              isHuman ? 'text-white/80' : 'text-[#9CA3AF]'
+                            className={`rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed shadow-xs ${
+                              isContact
+                                ? 'rounded-bl-sm border border-[#ECEEF2] bg-white text-[#111827]'
+                                : isAi
+                                  ? 'rounded-br-sm bg-[#EEF2FF] text-[#1E293B] ring-1 ring-[#C7D2FE]'
+                                  : 'rounded-br-sm bg-[#4F6BFF] text-white'
                             }`}
                           >
-                            <span>{formatShortTime(msg.created_at)}</span>
-                            {!isContact && <CheckCheck className="h-3 w-3" />}
+                            {(isAi || isHuman) && (
+                              <div
+                                className={`mb-1 flex items-center gap-1 text-[10.5px] font-bold ${
+                                  isAi ? 'text-[#4F6BFF]' : 'text-white/85'
+                                }`}
+                              >
+                                {isAi && <Bot className="h-3 w-3" />}
+                                <span>
+                                  {msg.sender_name ??
+                                    (isAi
+                                      ? activeConversation.agent_name ?? 'IA'
+                                      : 'Atendente')}
+                                </span>
+                              </div>
+                            )}
+
+                            {msg.metadata_json?.quoted_message && (
+                              <div
+                                className={`mb-2 rounded-lg border-l-2 px-2.5 py-1.5 text-[11.5px] ${
+                                  isHuman
+                                    ? 'border-white/70 bg-white/15 text-white/90'
+                                    : 'border-[#4F6BFF] bg-[#F8F9FB] text-[#4B5563]'
+                                }`}
+                              >
+                                <div className="line-clamp-2">
+                                  {msg.metadata_json.quoted_message.content}
+                                </div>
+                              </div>
+                            )}
+
+                            <MessageMedia msg={msg} isHuman={isHuman} />
+
+                            <div className="break-words">
+                              {formatRichMessage(msg.content, isHuman)}
+                            </div>
+
+                            <div
+                              className={`mt-1 flex items-center justify-end gap-1 text-[10px] tabular-nums ${
+                                isHuman ? 'text-white/80' : 'text-[#9CA3AF]'
+                              }`}
+                            >
+                              <span>{formatShortTime(msg.created_at)}</span>
+                              {!isContact && <CheckCheck className="h-3 w-3" />}
+                            </div>
                           </div>
+
+                          {/* Reações aplicadas (cliente ou atendente) */}
+                          {(msg.metadata_json?.reactions?.length ?? 0) > 0 && (
+                            <div
+                              className={`mt-1 flex flex-wrap gap-1 ${
+                                isContact ? 'justify-start' : 'justify-end'
+                              }`}
+                            >
+                              {msg.metadata_json?.reactions?.map((r, rIdx) => (
+                                <span
+                                  key={`${r.from}-${rIdx}`}
+                                  className="inline-flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-white px-2 py-0.5 text-[11px] shadow-2xs"
+                                  title={r.from === 'client' ? 'Reação do cliente' : 'Sua reação'}
+                                >
+                                  <span>{r.emoji}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </div>
                     )}
@@ -710,6 +896,24 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
 
             {/* Composer estilo Deskcomm (Responder / Nota interna) */}
             <div className="border-t border-[#ECEEF2] bg-white p-3.5">
+              {replyingTo && (
+                <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-2 border-[#4F6BFF] bg-[#EEF2FF]/70 px-3 py-2 text-[12px]">
+                  <div className="min-w-0">
+                    <div className="font-bold text-[#4F6BFF]">
+                      Respondendo a mensagem
+                    </div>
+                    <div className="truncate text-[#374151]">{replyingTo.content}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReplyingTo(null)}
+                    className="text-[#6B7280] hover:text-[#111827]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+
               <div className="mb-2 flex items-center gap-1.5">
                 <button
                   type="button"

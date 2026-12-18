@@ -58,6 +58,10 @@ export interface InboxEventJob {
   externalMessageId?: string;
   content: string;
   mediaUrl?: string;
+  mediaType?: string;
+  mediaFilename?: string;
+  replyToExternalId?: string;
+  replyToContent?: string;
   receivedAt: string;
 }
 
@@ -81,12 +85,19 @@ export interface OutboundMessageJob {
   channel: ChannelType;
   recipientExternalId: string;
   content: string;
+  mediaUrl?: string;
+  replyToExternalId?: string;
   templateName?: string;
   templateLanguage?: string;
 }
 
 export interface RealtimeEvent {
-  type: 'message.created' | 'conversation.updated' | 'ai_case.created' | 'ai_case.resolved';
+  type:
+    | 'message.created'
+    | 'message.updated'
+    | 'conversation.updated'
+    | 'ai_case.created'
+    | 'ai_case.resolved';
   conversationId: string;
   payload: Record<string, unknown>;
   timestamp: string;

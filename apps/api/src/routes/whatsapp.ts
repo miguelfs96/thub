@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { query } from '@omnihub/db';
 import type { InboxEventJob } from '@omnihub/shared';
-import { getInboxQueue } from '../lib/queues.js';
+import { getInboxQueue, publishRealtimeEvent } from '../lib/queues.js';
 
 let activeWhatsappProvider: 'waha' | 'meta_cloud' =
   process.env.WHATSAPP_PROVIDER === 'meta_cloud' ? 'meta_cloud' : 'waha';
@@ -30,7 +31,22 @@ export function normalizeWahaWebhookPayload(payload: unknown): InboxEventJob | n
       from?: string;
       fromMe?: boolean;
       body?: string;
-      _data?: { notifyName?: string };
+      hasMedia?: boolean;
+      mediaUrl?: string;
+      media?: {
+        url?: string;
+        mimetype?: string;
+        filename?: string;
+      };
+      replyTo?: {
+        id?: string;
+        body?: string;
+      };
+      _data?: {
+        notifyName?: string;
+        quotedMsg?: { body?: string };
+        quotedStanzaID?: string;
+      };
     };
   };
 
@@ -40,8 +56,31 @@ export function normalizeWahaWebhookPayload(payload: unknown): InboxEventJob | n
 
   const isGroup = data.payload.from.endsWith('@g.us');
   const phone = data.payload.from.replace(/@(c\.us|s\.whatsapp\.net|lid|g\.us)$/i, '');
-  const content = data.payload.body?.trim();
-  if (!content) return null;
+
+  const rawMediaUrl = data.payload.media?.url ?? data.payload.mediaUrl;
+  const mediaType = data.payload.media?.mimetype;
+  const mediaFilename = data.payload.media?.filename;
+
+  let mediaUrl: string | undefined;
+  if (rawMediaUrl) {
+    try {
+      const parsed = new URL(rawMediaUrl);
+      mediaUrl = `/api/whatsapp/waha/media?path=${encodeURIComponent(parsed.pathname + parsed.search)}`;
+    } catch {
+      mediaUrl = rawMediaUrl;
+    }
+  }
+
+  const textBody = data.payload.body?.trim() ?? '';
+  const content =
+    textBody ||
+    (mediaUrl
+      ? mediaFilename
+        ? `📎 ${mediaFilename}`
+        : '[Arquivo recebido]'
+      : '');
+
+  if (!content && !mediaUrl) return null;
 
   return {
     channel: 'whatsapp',
@@ -51,6 +90,11 @@ export function normalizeWahaWebhookPayload(payload: unknown): InboxEventJob | n
     isGroup,
     externalMessageId: data.payload.id,
     content,
+    mediaUrl,
+    mediaType,
+    mediaFilename,
+    replyToExternalId: data.payload.replyTo?.id ?? data.payload._data?.quotedStanzaID,
+    replyToContent: data.payload.replyTo?.body ?? data.payload._data?.quotedMsg?.body,
     receivedAt: new Date().toISOString(),
   };
 }
@@ -203,8 +247,93 @@ export async function whatsappRoutes(app: FastifyInstance) {
     }
   });
 
-  // Webhook de mensagens recebidas do WAHA
+  // Proxy autenticado para arquivos de mídia do WAHA (imagens, PDFs, áudios, vídeos)
+  app.get('/whatsapp/waha/media', async (request, reply) => {
+    const { path: mediaPath, token } = request.query as { path?: string; token?: string };
+    try {
+      if (token) {
+        app.jwt.verify(token);
+      } else {
+        await request.jwtVerify();
+      }
+    } catch {
+      return reply.code(401).send({ error: 'Token inválido.' });
+    }
+
+    if (!mediaPath || !mediaPath.startsWith('/')) {
+      return reply.code(400).send({ error: 'Caminho de mídia inválido.' });
+    }
+
+    const { baseUrl, apiKey } = getWahaConfig();
+    try {
+      const res = await fetch(`${baseUrl}${mediaPath}`, {
+        headers: apiKey ? { 'X-Api-Key': apiKey } : {},
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!res.ok) {
+        return reply.code(res.status).send({ error: 'Arquivo não encontrado no WAHA.' });
+      }
+      const contentType = res.headers.get('content-type') ?? 'application/octet-stream';
+      const buffer = Buffer.from(await res.arrayBuffer());
+      reply.header('Content-Type', contentType);
+      reply.header('Cache-Control', 'private, max-age=86400');
+      return reply.send(buffer);
+    } catch {
+      return reply.code(503).send({ error: 'Falha ao buscar arquivo no WAHA.' });
+    }
+  });
+
+  // Webhook de mensagens e reações recebidas do WAHA
   app.post('/webhooks/waha', async (request, reply) => {
+    const body = request.body as {
+      event?: string;
+      payload?: {
+        fromMe?: boolean;
+        reaction?: { text?: string; messageId?: string };
+      };
+    };
+
+    if (body?.event === 'message.reaction' && body.payload?.reaction?.messageId) {
+      const emoji = body.payload.reaction.text ?? '';
+      const targetExternalId = body.payload.reaction.messageId;
+      const reactorType = body.payload.fromMe ? 'human' : 'client';
+
+      const { rows } = await query<{
+        id: string;
+        conversation_id: string;
+        metadata_json: { reactions?: Array<{ emoji: string; from: string }> };
+      }>(
+        `SELECT id, conversation_id, metadata_json
+         FROM messages
+         WHERE external_message_id = $1
+         LIMIT 1`,
+        [targetExternalId]
+      );
+
+      if (rows[0]) {
+        const current = Array.isArray(rows[0].metadata_json?.reactions)
+          ? rows[0].metadata_json.reactions
+          : [];
+        const filtered = current.filter((r) => r.from !== reactorType);
+        const nextReactions = emoji ? [...filtered, { emoji, from: reactorType }] : filtered;
+        const nextMeta = { ...(rows[0].metadata_json ?? {}), reactions: nextReactions };
+
+        await query('UPDATE messages SET metadata_json = $1::jsonb WHERE id = $2', [
+          JSON.stringify(nextMeta),
+          rows[0].id,
+        ]);
+
+        await publishRealtimeEvent({
+          type: 'message.updated',
+          conversationId: rows[0].conversation_id,
+          payload: { messageId: rows[0].id },
+          timestamp: new Date().toISOString(),
+        });
+      }
+
+      return reply.code(200).send({ received: 1 });
+    }
+
     const job = normalizeWahaWebhookPayload(request.body);
     if (job) {
       await getInboxQueue().add('waha-inbound', job, {

@@ -140,11 +140,43 @@ const worker = new Worker<InboxEventJob>(
         }
       }
 
+      // Se respondeu a uma mensagem anterior, tenta resolver o preview no banco
+      let quotedMessage: { id?: string; content: string } | undefined;
+      if (data.replyToExternalId || data.replyToContent) {
+        let quotedId: string | undefined;
+        let quotedText = data.replyToContent ?? '';
+        if (data.replyToExternalId) {
+          const { rows: qRows } = await client.query<{ id: string; content: string }>(
+            'SELECT id, content FROM messages WHERE external_message_id = $1 LIMIT 1',
+            [data.replyToExternalId]
+          );
+          if (qRows[0]) {
+            quotedId = qRows[0].id;
+            quotedText = quotedText || qRows[0].content;
+          }
+        }
+        if (quotedText) {
+          quotedMessage = { id: quotedId, content: quotedText };
+        }
+      }
+
+      const msgMetadata = {
+        ...(data.mediaType ? { media_type: data.mediaType } : {}),
+        ...(data.mediaFilename ? { media_filename: data.mediaFilename } : {}),
+        ...(quotedMessage ? { quoted_message: quotedMessage } : {}),
+      };
+
       const { rows: savedMsgs } = await client.query<{ id: string }>(
-        `INSERT INTO messages (conversation_id, sender_type, external_message_id, content, media_url)
-         VALUES ($1, 'contact', $2, $3, $4)
+        `INSERT INTO messages (conversation_id, sender_type, external_message_id, content, media_url, metadata_json)
+         VALUES ($1, 'contact', $2, $3, $4, $5::jsonb)
          RETURNING id`,
-        [conversation.id, data.externalMessageId ?? null, data.content, data.mediaUrl ?? null]
+        [
+          conversation.id,
+          data.externalMessageId ?? null,
+          data.content,
+          data.mediaUrl ?? null,
+          JSON.stringify(msgMetadata),
+        ]
       );
 
       // 4. Cancelar follow-ups agendados quando o cliente responde

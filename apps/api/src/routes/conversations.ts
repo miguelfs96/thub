@@ -7,6 +7,11 @@ import { getOutboundQueue, publishRealtimeEvent } from '../lib/queues.js';
 const sendMessageSchema = z.object({
   content: z.string().min(1),
   is_internal_note: z.boolean().optional(),
+  reply_to_message_id: z.string().uuid().optional(),
+});
+
+const reactSchema = z.object({
+  emoji: z.string().max(16),
 });
 
 const tagsSchema = z.object({
@@ -77,6 +82,7 @@ export async function conversationRoutes(app: FastifyInstance) {
     }
 
     const isInternalNote = Boolean(parsed.data.is_internal_note);
+    const replyToMessageId = parsed.data.reply_to_message_id;
 
     const message = await withTransaction(async (client) => {
       const { rows: convs } = await client.query<{
@@ -93,6 +99,34 @@ export async function conversationRoutes(app: FastifyInstance) {
       const conv = convs[0];
       if (!conv) return null;
 
+      let replyToExternalId: string | undefined;
+      let quotedMessage: { id: string; content: string; sender_type: string } | undefined;
+
+      if (replyToMessageId) {
+        const { rows: qRows } = await client.query<{
+          id: string;
+          content: string;
+          sender_type: string;
+          external_message_id: string | null;
+        }>(
+          'SELECT id, content, sender_type, external_message_id FROM messages WHERE id = $1 AND conversation_id = $2',
+          [replyToMessageId, id]
+        );
+        if (qRows[0]) {
+          replyToExternalId = qRows[0].external_message_id ?? undefined;
+          quotedMessage = {
+            id: qRows[0].id,
+            content: qRows[0].content,
+            sender_type: qRows[0].sender_type,
+          };
+        }
+      }
+
+      const meta = {
+        ...(isInternalNote ? { internal_note: true } : {}),
+        ...(quotedMessage ? { quoted_message: quotedMessage } : {}),
+      };
+
       const { rows } = await client.query<{ id: string; content: string }>(
         `INSERT INTO messages (conversation_id, sender_type, sender_user_id, content, metadata_json)
          VALUES ($1, $2, $3, $4, $5::jsonb)
@@ -102,7 +136,7 @@ export async function conversationRoutes(app: FastifyInstance) {
           isInternalNote ? 'system' : 'human',
           request.user.id,
           parsed.data.content,
-          JSON.stringify(isInternalNote ? { internal_note: true } : {}),
+          JSON.stringify(meta),
         ]
       );
 
@@ -118,7 +152,7 @@ export async function conversationRoutes(app: FastifyInstance) {
         );
       }
 
-      return { message: rows[0], conv };
+      return { message: rows[0], conv, replyToExternalId };
     });
 
     if (!message) return reply.code(404).send({ error: 'Conversa não encontrada.' });
@@ -131,6 +165,7 @@ export async function conversationRoutes(app: FastifyInstance) {
           channel: message.conv.channel,
           recipientExternalId: message.conv.external_id,
           content: parsed.data.content,
+          replyToExternalId: message.replyToExternalId,
         })
         .catch(() => {});
     }
@@ -144,6 +179,72 @@ export async function conversationRoutes(app: FastifyInstance) {
 
     return reply.code(201).send({ message: message.message });
   });
+
+  app.post(
+    '/conversations/:id/messages/:msgId/react',
+    { preHandler: [app.authenticate] },
+    async (request, reply) => {
+      const { id, msgId } = request.params as { id: string; msgId: string };
+      const parsed = reactSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: 'Emoji inválido.' });
+      }
+
+      const { rows } = await query<{
+        id: string;
+        external_message_id: string | null;
+        metadata_json: { reactions?: Array<{ emoji: string; from: string; user_name?: string }> };
+      }>(
+        'SELECT id, external_message_id, metadata_json FROM messages WHERE id = $1 AND conversation_id = $2',
+        [msgId, id]
+      );
+
+      const msg = rows[0];
+      if (!msg) return reply.code(404).send({ error: 'Mensagem não encontrada.' });
+
+      const current = Array.isArray(msg.metadata_json?.reactions) ? msg.metadata_json.reactions : [];
+      const filtered = current.filter((r) => r.from !== 'human');
+      const nextReactions = parsed.data.emoji
+        ? [...filtered, { emoji: parsed.data.emoji, from: 'human', user_name: request.user.name }]
+        : filtered;
+
+      const nextMeta = { ...(msg.metadata_json ?? {}), reactions: nextReactions };
+      await query('UPDATE messages SET metadata_json = $1::jsonb WHERE id = $2', [
+        JSON.stringify(nextMeta),
+        msgId,
+      ]);
+
+      // Dispara reação no WAHA se houver external_message_id
+      if (msg.external_message_id && process.env.WHATSAPP_PROVIDER !== 'meta_cloud') {
+        const baseUrl = (process.env.WAHA_BASE_URL ?? 'http://waha:3000').replace(/\/$/, '');
+        const apiKey = process.env.WAHA_API_KEY ?? '';
+        const session = process.env.WAHA_SESSION ?? 'default';
+
+        await fetch(`${baseUrl}/api/reaction`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(apiKey ? { 'X-Api-Key': apiKey } : {}),
+          },
+          body: JSON.stringify({
+            session,
+            messageId: msg.external_message_id,
+            reaction: parsed.data.emoji,
+          }),
+          signal: AbortSignal.timeout(5000),
+        }).catch(() => {});
+      }
+
+      await publishRealtimeEvent({
+        type: 'message.updated',
+        conversationId: id,
+        payload: { messageId: msgId, reactions: nextReactions },
+        timestamp: new Date().toISOString(),
+      });
+
+      return { ok: true, reactions: nextReactions };
+    }
+  );
 
   app.post('/conversations/:id/tags', { preHandler: [app.authenticate] }, async (request, reply) => {
     const { id } = request.params as { id: string };
