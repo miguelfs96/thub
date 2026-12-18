@@ -196,6 +196,55 @@ export async function runSeed(): Promise<void> {
         );
       }
     }
+
+    // 5. Etapas padrão do Funil Kanban (se vazio)
+    const existingStages = await client.query<{ id: string }>(
+      'SELECT id FROM crm_stages LIMIT 1'
+    );
+    if (existingStages.rowCount === 0) {
+      const defaultStages = [
+        { name: 'Novo Lead', position: 1, color: '#4F6BFF', isWon: false, isLost: false },
+        { name: 'Em Qualificação', position: 2, color: '#0EA5E9', isWon: false, isLost: false },
+        { name: 'Proposta Enviada', position: 3, color: '#F59E0B', isWon: false, isLost: false },
+        { name: 'Negociação', position: 4, color: '#8B5CF6', isWon: false, isLost: false },
+        { name: 'Ganho', position: 5, color: '#16A34A', isWon: true, isLost: false },
+        { name: 'Perdido', position: 6, color: '#DC2626', isWon: false, isLost: true },
+      ];
+      for (const st of defaultStages) {
+        await client.query(
+          `INSERT INTO crm_stages (name, position, color, is_won, is_lost)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [st.name, st.position, st.color, st.isWon, st.isLost]
+        );
+      }
+    }
+
+    // 6. Respostas Rápidas modelo
+    const defaultReplies = [
+      {
+        shortcut: '/oi',
+        title: 'Boas-vindas',
+        content: 'Olá! Seja muito bem-vindo(a)! Como posso ajudar você hoje?',
+      },
+      {
+        shortcut: '/horario',
+        title: 'Horário de Atendimento',
+        content: 'Nosso atendimento funciona de segunda a sexta, das 08h às 18h.',
+      },
+      {
+        shortcut: '/pix',
+        title: 'Dados para Pagamento',
+        content: 'Para finalizar via PIX, me confirme seu e-mail ou CPF que já envio o código.',
+      },
+    ];
+    for (const qr of defaultReplies) {
+      await client.query(
+        `INSERT INTO quick_replies (shortcut, title, content)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (shortcut) DO NOTHING`,
+        [qr.shortcut, qr.title, qr.content]
+      );
+    }
   });
 
   console.log(`[db:seed] Seed concluído. Admin: ${adminEmail}`);

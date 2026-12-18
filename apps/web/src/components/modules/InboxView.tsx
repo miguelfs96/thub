@@ -19,6 +19,8 @@ import {
   SmilePlus,
   FileText,
   Download,
+  Zap,
+  Kanban,
 } from 'lucide-react';
 import type { ConversationStatus } from '@omnihub/shared';
 import { apiFetch, getAuthToken, type InboxConversation, type InboxMessage } from '../../lib/api';
@@ -183,7 +185,17 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
   const [reactPickerMsgId, setReactPickerMsgId] = useState<string | null>(null);
   const [newTag, setNewTag] = useState('');
   const [sending, setSending] = useState(false);
+  const [quickReplies, setQuickReplies] = useState<Array<{ id: string; shortcut: string; title: string; content: string }>>([]);
+  const [showQuickReplies, setShowQuickReplies] = useState(false);
+  const [dealCreatedMsg, setDealCreatedMsg] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!getAuthToken()) return;
+    apiFetch<{ quickReplies: Array<{ id: string; shortcut: string; title: string; content: string }> }>('/quick-replies')
+      .then((res) => setQuickReplies(res.quickReplies ?? []))
+      .catch(() => {});
+  }, []);
 
   // Carrega conversas reais da API
   useEffect(() => {
@@ -453,6 +465,29 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
     if (current.includes(clean)) return;
     void handleUpdateTags([...current, clean]);
     setNewTag('');
+  }
+
+  async function handleSendToKanban() {
+    if (!activeConversation || !getAuthToken()) return;
+    try {
+      const stRes = await apiFetch<{ stages: Array<{ id: string }> }>('/crm/stages');
+      const firstStageId = stRes.stages?.[0]?.id;
+      if (!firstStageId) return;
+
+      await apiFetch('/crm/deals', {
+        method: 'POST',
+        body: JSON.stringify({
+          stage_id: firstStageId,
+          conversation_id: activeConversation.id,
+          title: `Atendimento: ${activeConversation.contact_name}`,
+          value_cents: 0,
+        }),
+      });
+      setDealCreatedMsg(true);
+      setTimeout(() => setDealCreatedMsg(false), 2500);
+    } catch {
+      // Ignora erro
+    }
   }
 
   return (
@@ -947,29 +982,71 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
                 </div>
               )}
 
-              <div className="mb-2 flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setComposerMode('reply')}
-                  className={`rounded-lg px-3 py-1 text-[11.5px] font-semibold transition-colors ${
-                    composerMode === 'reply'
-                      ? 'bg-[#4F6BFF] text-white'
-                      : 'bg-[#F4F5F7] text-[#6B7280] hover:text-[#111827]'
-                  }`}
-                >
-                  Responder
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setComposerMode('note')}
-                  className={`rounded-lg px-3 py-1 text-[11.5px] font-semibold transition-colors ${
-                    composerMode === 'note'
-                      ? 'bg-[#FEF3C7] text-[#92400E] ring-1 ring-[#FDE68A]'
-                      : 'bg-[#F4F5F7] text-[#6B7280] hover:text-[#111827]'
-                  }`}
-                >
-                  Nota interna
-                </button>
+              <div className="mb-2 flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setComposerMode('reply')}
+                    className={`rounded-lg px-3 py-1 text-[11.5px] font-semibold transition-colors ${
+                      composerMode === 'reply'
+                        ? 'bg-[#4F6BFF] text-white'
+                        : 'bg-[#F4F5F7] text-[#6B7280] hover:text-[#111827]'
+                    }`}
+                  >
+                    Responder
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setComposerMode('note')}
+                    className={`rounded-lg px-3 py-1 text-[11.5px] font-semibold transition-colors ${
+                      composerMode === 'note'
+                        ? 'bg-[#FEF3C7] text-[#92400E] ring-1 ring-[#FDE68A]'
+                        : 'bg-[#F4F5F7] text-[#6B7280] hover:text-[#111827]'
+                    }`}
+                  >
+                    Nota interna
+                  </button>
+                </div>
+
+                {quickReplies.length > 0 && (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setShowQuickReplies((v) => !v)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] bg-[#F8F9FB] px-2.5 py-1 text-[11.5px] font-semibold text-[#4F6BFF] hover:bg-[#EEF2FF]"
+                    >
+                      <Zap className="h-3.5 w-3.5" /> Respostas Rápidas
+                    </button>
+
+                    {showQuickReplies && (
+                      <div className="absolute right-0 bottom-9 z-30 w-72 rounded-2xl border border-[#E5E7EB] bg-white p-2 shadow-lg">
+                        <div className="mb-1 px-2 text-[10.5px] font-bold uppercase text-[#9CA3AF]">
+                          Inserir atalho
+                        </div>
+                        <div className="max-h-48 space-y-1 overflow-y-auto">
+                          {quickReplies.map((qr) => (
+                            <button
+                              key={qr.id}
+                              type="button"
+                              onClick={() => {
+                                setDraft(qr.content);
+                                setShowQuickReplies(false);
+                              }}
+                              className="flex w-full flex-col rounded-xl px-2.5 py-1.5 text-left hover:bg-[#EEF2FF]"
+                            >
+                              <span className="font-mono text-[11px] font-bold text-[#4F6BFF]">
+                                {qr.shortcut} — {qr.title}
+                              </span>
+                              <span className="line-clamp-1 text-[11.5px] text-[#4B5563]">
+                                {qr.content}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="flex items-end gap-2">
@@ -1057,6 +1134,15 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
                   </span>
                 </div>
               </div>
+
+              <button
+                type="button"
+                onClick={() => void handleSendToKanban()}
+                className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#4F6BFF]/30 bg-white py-2 text-[12px] font-semibold text-[#4F6BFF] transition-colors hover:bg-[#EEF2FF]"
+              >
+                <Kanban className="h-3.5 w-3.5" />
+                {dealCreatedMsg ? 'Enviado para o Kanban!' : 'Enviar para o Funil (Kanban)'}
+              </button>
             </div>
 
             {/* Resumo IA */}

@@ -14,6 +14,9 @@ import { ToolsView } from './components/modules/ToolsView';
 import { KnowledgeView } from './components/modules/KnowledgeView';
 import { TeamView } from './components/modules/TeamView';
 import { ChannelsView } from './components/modules/ChannelsView';
+import { KanbanView } from './components/modules/KanbanView';
+import { QuickRepliesView } from './components/modules/QuickRepliesView';
+import { TasksView } from './components/modules/TasksView';
 import {
   apiFetch,
   clearAuthSession,
@@ -173,6 +176,12 @@ export function App() {
         return <TeamView />;
       case 'channels':
         return <ChannelsView />;
+      case 'kanban':
+        return <KanbanView onOpenInbox={() => setActiveModule('inbox')} />;
+      case 'quick-replies':
+        return <QuickRepliesView />;
+      case 'tasks':
+        return <TasksView />;
     }
   };
 
@@ -201,7 +210,7 @@ export function App() {
 
         <main
           className={
-            activeModule === 'inbox'
+            activeModule === 'inbox' || activeModule === 'kanban'
               ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-4'
               : 'min-h-0 flex-1 overflow-y-auto px-6 py-5'
           }

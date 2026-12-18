@@ -2,6 +2,9 @@ export type ModuleId =
   | 'dashboard'
   | 'inbox'
   | 'ai-cases'
+  | 'kanban'
+  | 'tasks'
+  | 'quick-replies'
   | 'agents'
   | 'routers'
   | 'followups'
@@ -37,6 +40,24 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Casos da IA',
     breadcrumb: 'Escalonamentos',
     description: 'Fila de conversas pausadas pela IA aguardando orientação ou takeover humano.',
+  },
+  {
+    id: 'kanban',
+    label: 'Funis (Kanban)',
+    breadcrumb: 'Pipeline CRM',
+    description: 'Acompanhamento visual de oportunidades e negócios em colunas.',
+  },
+  {
+    id: 'tasks',
+    label: 'Agenda & Tarefas',
+    breadcrumb: 'Compromissos',
+    description: 'Retornos, reuniões e pendências comerciais.',
+  },
+  {
+    id: 'quick-replies',
+    label: 'Respostas Rápidas',
+    breadcrumb: 'Atalhos',
+    description: 'Modelos de mensagens com atalho / para agilizar o Inbox.',
   },
   {
     id: 'agents',

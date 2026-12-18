@@ -6,7 +6,7 @@ interface ModulePlaceholderProps {
   onBackToDashboard: () => void;
 }
 
-const MODULE_NEXT_STEPS: Record<Exclude<ModuleId, 'dashboard'>, string[]> = {
+const MODULE_NEXT_STEPS: Partial<Record<Exclude<ModuleId, 'dashboard'>, string[]>> = {
   inbox: [
     'Listagem em tempo real de conversas (WhatsApp, Instagram, Messenger)',
     'Indicador visual de pausa da IA (ai_paused_case) e resumo de contexto',
@@ -61,7 +61,7 @@ export function ModulePlaceholder({ moduleId, onBackToDashboard }: ModulePlaceho
   if (moduleId === 'dashboard') return null;
 
   const info = NAV_ITEMS.find((item) => item.id === moduleId);
-  const items = MODULE_NEXT_STEPS[moduleId];
+  const items = MODULE_NEXT_STEPS[moduleId] ?? [];
 
   return (
     <div className="space-y-4">

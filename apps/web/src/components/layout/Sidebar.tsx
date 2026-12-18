@@ -13,6 +13,9 @@ import {
   QrCode,
   Sparkles,
   PanelLeftClose,
+  Kanban,
+  Calendar,
+  Zap,
 } from 'lucide-react';
 import { NAV_ITEMS, type ModuleId } from '../../types/navigation';
 
@@ -27,6 +30,9 @@ const ICONS: Record<ModuleId, React.ComponentType<{ className?: string }>> = {
   dashboard: LayoutGrid,
   inbox: Inbox,
   'ai-cases': AlertCircle,
+  kanban: Kanban,
+  tasks: Calendar,
+  'quick-replies': Zap,
   agents: Bot,
   routers: GitBranch,
   followups: Clock,
@@ -37,8 +43,9 @@ const ICONS: Record<ModuleId, React.ComponentType<{ className?: string }>> = {
   channels: QrCode,
 };
 
-const MENU_IDS: ModuleId[] = ['dashboard', 'inbox', 'ai-cases', 'agents', 'routers', 'followups'];
-const STUDIO_IDS: ModuleId[] = ['channels', 'tools', 'knowledge', 'team', 'providers'];
+const MENU_IDS: ModuleId[] = ['dashboard', 'inbox', 'ai-cases'];
+const CRM_IDS: ModuleId[] = ['kanban', 'tasks', 'quick-replies'];
+const STUDIO_IDS: ModuleId[] = ['agents', 'routers', 'followups', 'channels', 'tools', 'knowledge', 'team', 'providers'];
 
 export function Sidebar({
   activeModule,
@@ -47,6 +54,7 @@ export function Sidebar({
   casesCount = 0,
 }: SidebarProps) {
   const menuItems = NAV_ITEMS.filter((item) => MENU_IDS.includes(item.id));
+  const crmItems = NAV_ITEMS.filter((item) => CRM_IDS.includes(item.id));
   const studioItems = NAV_ITEMS.filter((item) => STUDIO_IDS.includes(item.id));
 
   const renderItem = (item: (typeof NAV_ITEMS)[number]) => {
@@ -120,18 +128,28 @@ export function Sidebar({
 
         {/* MENU Section */}
         <div>
-          <div className="mb-2 px-3 text-[10.5px] font-bold tracking-wider text-[#9CA3AF] uppercase">
-            Menu
+          <div className="mb-1.5 px-3 text-[10.5px] font-bold tracking-wider text-[#9CA3AF] uppercase">
+            Atendimento
           </div>
           <nav className="space-y-0.5" aria-label="Menu principal">
             {menuItems.map(renderItem)}
           </nav>
         </div>
 
+        {/* CRM Section */}
+        <div>
+          <div className="mb-1.5 px-3 text-[10.5px] font-bold tracking-wider text-[#9CA3AF] uppercase">
+            CRM &amp; Vendas
+          </div>
+          <nav className="space-y-0.5" aria-label="CRM">
+            {crmItems.map(renderItem)}
+          </nav>
+        </div>
+
         {/* STUDIO & SISTEMA Section */}
         <div>
-          <div className="mb-2 px-3 text-[10.5px] font-bold tracking-wider text-[#9CA3AF] uppercase">
-            Studio &amp; Sistema
+          <div className="mb-1.5 px-3 text-[10.5px] font-bold tracking-wider text-[#9CA3AF] uppercase">
+            Agentes &amp; Sistema
           </div>
           <nav className="space-y-0.5" aria-label="Studio e sistema">
             {studioItems.map(renderItem)}
