@@ -752,7 +752,7 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
                       </div>
                     ) : (
                       <div
-                        className={`group relative flex items-end gap-2 ${
+                        className={`group relative flex items-center gap-2 ${
                           isContact ? 'justify-start' : 'justify-end'
                         }`}
                       >
@@ -766,52 +766,46 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
                           />
                         )}
 
-                        <div className="relative flex max-w-[78%] flex-col">
-                          {/* Ações rápidas ao passar o mouse (Responder / Reagir) */}
-                          <div
-                            className={`mb-1 hidden items-center gap-1 group-hover:flex ${
-                              isContact ? 'justify-start' : 'justify-end'
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => setReplyingTo(msg)}
-                              title="Responder mensagem"
-                              className="rounded-lg border border-[#E5E7EB] bg-white p-1 text-[#6B7280] shadow-xs hover:text-[#4F6BFF]"
-                            >
-                              <Reply className="h-3.5 w-3.5" />
-                            </button>
+                        {/* Ações ao lado esquerdo para mensagens enviadas (IA / Humano) */}
+                        {!isContact && (
+                          <div className="relative flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
                             <button
                               type="button"
                               onClick={() =>
                                 setReactPickerMsgId((curr) => (curr === msg.id ? null : msg.id))
                               }
                               title="Reagir com emoji"
-                              className="rounded-lg border border-[#E5E7EB] bg-white p-1 text-[#6B7280] shadow-xs hover:text-[#4F6BFF]"
+                              className="rounded-lg border border-[#E5E7EB] bg-white p-1.5 text-[#6B7280] shadow-xs hover:text-[#4F6BFF]"
                             >
                               <SmilePlus className="h-3.5 w-3.5" />
                             </button>
-                          </div>
-
-                          {reactPickerMsgId === msg.id && (
-                            <div
-                              className={`mb-1.5 flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-white px-2 py-1 shadow-md ${
-                                isContact ? 'self-start' : 'self-end'
-                              }`}
+                            <button
+                              type="button"
+                              onClick={() => setReplyingTo(msg)}
+                              title="Responder mensagem"
+                              className="rounded-lg border border-[#E5E7EB] bg-white p-1.5 text-[#6B7280] shadow-xs hover:text-[#4F6BFF]"
                             >
-                              {QUICK_REACTIONS.map((emoji) => (
-                                <button
-                                  key={emoji}
-                                  type="button"
-                                  onClick={() => void handleReactMessage(msg.id, emoji)}
-                                  className="rounded-full px-1 text-[15px] transition-transform hover:scale-125"
-                                >
-                                  {emoji}
-                                </button>
-                              ))}
-                            </div>
-                          )}
+                              <Reply className="h-3.5 w-3.5" />
+                            </button>
 
+                            {reactPickerMsgId === msg.id && (
+                              <div className="absolute right-0 bottom-9 z-20 flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-white px-2 py-1 shadow-md">
+                                {QUICK_REACTIONS.map((emoji) => (
+                                  <button
+                                    key={emoji}
+                                    type="button"
+                                    onClick={() => void handleReactMessage(msg.id, emoji)}
+                                    className="rounded-full px-1 text-[15px] transition-transform hover:scale-125"
+                                  >
+                                    {emoji}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="relative flex max-w-[74%] flex-col">
                           <div
                             className={`rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed shadow-xs ${
                               isContact
@@ -886,6 +880,45 @@ export function InboxView({ globalSearch, realtimeTick = 0, onNavigateToCases }:
                             </div>
                           )}
                         </div>
+
+                        {/* Ações ao lado direito para mensagens recebidas do cliente */}
+                        {isContact && (
+                          <div className="relative flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                            <button
+                              type="button"
+                              onClick={() => setReplyingTo(msg)}
+                              title="Responder mensagem"
+                              className="rounded-lg border border-[#E5E7EB] bg-white p-1.5 text-[#6B7280] shadow-xs hover:text-[#4F6BFF]"
+                            >
+                              <Reply className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setReactPickerMsgId((curr) => (curr === msg.id ? null : msg.id))
+                              }
+                              title="Reagir com emoji"
+                              className="rounded-lg border border-[#E5E7EB] bg-white p-1.5 text-[#6B7280] shadow-xs hover:text-[#4F6BFF]"
+                            >
+                              <SmilePlus className="h-3.5 w-3.5" />
+                            </button>
+
+                            {reactPickerMsgId === msg.id && (
+                              <div className="absolute bottom-9 left-0 z-20 flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-white px-2 py-1 shadow-md">
+                                {QUICK_REACTIONS.map((emoji) => (
+                                  <button
+                                    key={emoji}
+                                    type="button"
+                                    onClick={() => void handleReactMessage(msg.id, emoji)}
+                                    className="rounded-full px-1 text-[15px] transition-transform hover:scale-125"
+                                  >
+                                    {emoji}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

@@ -18,6 +18,50 @@ interface AgentItem {
   collections: string[];
 }
 
+interface ApiAgentRow {
+  id: string;
+  name: string;
+  description?: string | null;
+  model_name?: string;
+  temperature?: number | string;
+  system_prompt?: string;
+  pause_criteria?: string | null;
+  pause_transition_message?: string | null;
+  max_steps?: number;
+  is_default?: boolean;
+  is_active?: boolean;
+  tools?: string[];
+  tool_ids?: string[];
+  collections?: string[];
+  collection_ids?: string[];
+}
+
+function normalizeAgent(ag: ApiAgentRow): AgentItem {
+  return {
+    id: ag.id,
+    name: ag.name ?? 'Agente',
+    description: ag.description ?? '',
+    model_name: ag.model_name ?? 'gpt-4o-mini',
+    temperature: Number(ag.temperature ?? 0.3),
+    system_prompt: ag.system_prompt ?? '',
+    pause_criteria: ag.pause_criteria ?? '',
+    pause_transition_message: ag.pause_transition_message ?? '',
+    max_steps: Number(ag.max_steps ?? 6),
+    is_default: Boolean(ag.is_default),
+    is_active: ag.is_active !== false,
+    tools: Array.isArray(ag.tools)
+      ? ag.tools
+      : Array.isArray(ag.tool_ids) && ag.tool_ids.length > 0
+        ? ag.tool_ids
+        : ['pause_and_open_case'],
+    collections: Array.isArray(ag.collections)
+      ? ag.collections
+      : Array.isArray(ag.collection_ids)
+        ? ag.collection_ids
+        : [],
+  };
+}
+
 const AVAILABLE_TOOLS = [
   { id: 'pause_and_open_case', label: 'pause_and_open_case (Obrigatória)', locked: true },
   { id: 'transfer_to_human_queue', label: 'transfer_to_human_queue', locked: false },
@@ -96,11 +140,12 @@ export function AgentsStudioView() {
 
   useEffect(() => {
     if (!getAuthToken()) return;
-    apiFetch<{ agents: AgentItem[] }>('/agents')
+    apiFetch<{ agents: ApiAgentRow[] }>('/agents')
       .then((res) => {
         if (res.agents?.length) {
-          setAgents(res.agents);
-          setSelectedId(res.agents[0].id);
+          const normalized = res.agents.map(normalizeAgent);
+          setAgents(normalized);
+          setSelectedId(normalized[0].id);
         }
       })
       .catch(() => {});
@@ -109,27 +154,31 @@ export function AgentsStudioView() {
   const activeAgent = agents.find((a) => a.id === selectedId) ?? agents[0];
 
   function updateActive(patch: Partial<AgentItem>) {
+    if (!activeAgent) return;
     setAgents((prev) =>
       prev.map((a) => (a.id === activeAgent.id ? { ...a, ...patch } : a))
     );
   }
 
   function toggleTool(toolId: string, locked: boolean) {
-    if (locked) return;
-    const exists = activeAgent.tools.includes(toolId);
+    if (locked || !activeAgent) return;
+    const currentTools = activeAgent.tools ?? [];
+    const exists = currentTools.includes(toolId);
     updateActive({
       tools: exists
-        ? activeAgent.tools.filter((t) => t !== toolId)
-        : [...activeAgent.tools, toolId],
+        ? currentTools.filter((t) => t !== toolId)
+        : [...currentTools, toolId],
     });
   }
 
   function toggleCollection(colId: string) {
-    const exists = activeAgent.collections.includes(colId);
+    if (!activeAgent) return;
+    const currentCols = activeAgent.collections ?? [];
+    const exists = currentCols.includes(colId);
     updateActive({
       collections: exists
-        ? activeAgent.collections.filter((c) => c !== colId)
-        : [...activeAgent.collections, colId],
+        ? currentCols.filter((c) => c !== colId)
+        : [...currentCols, colId],
     });
   }
 
@@ -339,7 +388,7 @@ export function AgentsStudioView() {
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {AVAILABLE_TOOLS.map((t) => {
-                  const active = activeAgent.tools.includes(t.id);
+                  const active = (activeAgent.tools ?? []).includes(t.id);
                   return (
                     <button
                       key={t.id}
@@ -365,7 +414,7 @@ export function AgentsStudioView() {
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {AVAILABLE_COLLECTIONS.map((col) => {
-                  const active = activeAgent.collections.includes(col.id);
+                  const active = (activeAgent.collections ?? []).includes(col.id);
                   return (
                     <button
                       key={col.id}
