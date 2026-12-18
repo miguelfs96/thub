@@ -92,6 +92,21 @@ const NATIVE_TOOLS = [
       },
     },
   },
+  {
+    name: 'move_kanban_stage',
+    description:
+      'Cria ou move o card da conversa atual para uma etapa do funil Kanban CRM (ex.: Novo Lead, Em Qualificação, Proposta Enviada, Negociação, Ganho, Perdido).',
+    inputSchema: {
+      type: 'object',
+      required: ['stage_name'],
+      properties: {
+        stage_name: { type: 'string' },
+        title: { type: 'string' },
+        value_reais: { type: 'number' },
+        notes: { type: 'string' },
+      },
+    },
+  },
 ] as const;
 
 export async function runSeed(): Promise<void> {

@@ -5,7 +5,7 @@ import { query } from '@omnihub/db';
 const toolSchema = z.object({
   name: z.string().regex(/^[a-z0-9_]+$/),
   description: z.string().min(3),
-  tool_type: z.enum(['builtin', 'http_webhook', 'mcp']),
+  tool_type: z.enum(['builtin', 'http_webhook', 'mcp', 'prompt_action']),
   config_json: z.record(z.unknown()).default({}),
   input_schema_json: z.record(z.unknown()).default({}),
   is_active: z.boolean().default(true),

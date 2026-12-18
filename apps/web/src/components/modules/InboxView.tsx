@@ -318,7 +318,7 @@ export function InboxView({
   );
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
   }, [activeConversation?.id, activeConversation?.messages.length]);
 
   async function handleSendMessage() {

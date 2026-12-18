@@ -25,12 +25,78 @@ interface DbToolRow {
   id: string;
   name: string;
   description: string;
-  tool_type: 'builtin' | 'http_webhook' | 'mcp';
+  tool_type: 'builtin' | 'http_webhook' | 'mcp' | 'prompt_action';
   config_json: {
     url?: string;
     method?: string;
     headers?: Record<string, string>;
+    action_type?: 'move_kanban_stage' | 'add_tag' | 'transfer_queue' | 'close_conversation';
+    target_value?: string;
+    prompt_rule?: string;
   };
+}
+
+async function executeMoveKanbanStage(
+  conversationId: string,
+  stageName: string,
+  opts?: { title?: string; valueReais?: number; notes?: string }
+) {
+  const { rows: stages } = await query<{ id: string; name: string }>(
+    'SELECT id, name FROM crm_stages WHERE LOWER(name) = LOWER($1) OR name ILIKE $2 ORDER BY position ASC LIMIT 1',
+    [stageName.trim(), `%${stageName.trim()}%`]
+  );
+  const stage = stages[0];
+  if (!stage) {
+    return { ok: false, error: `Etapa Kanban '${stageName}' não encontrada.` };
+  }
+
+  const { rows: convs } = await query<{ contact_id: string; contact_name: string | null }>(
+    `SELECT c.contact_id, COALESCE(ct.name, ct.phone, ct.external_id) AS contact_name
+     FROM conversations c
+     JOIN contacts ct ON ct.id = c.contact_id
+     WHERE c.id = $1`,
+    [conversationId]
+  );
+  const conv = convs[0];
+  if (!conv) return { ok: false, error: 'Conversa não encontrada.' };
+
+  const valueCents =
+    opts?.valueReais !== undefined && Number.isFinite(opts.valueReais)
+      ? Math.round(opts.valueReais * 100)
+      : undefined;
+
+  const { rows: existingDeals } = await query<{ id: string }>(
+    'SELECT id FROM crm_deals WHERE conversation_id = $1 LIMIT 1',
+    [conversationId]
+  );
+
+  if (existingDeals[0]) {
+    await query(
+      `UPDATE crm_deals
+       SET stage_id = $1,
+           value_cents = COALESCE($2, value_cents),
+           notes = COALESCE($3, notes),
+           updated_at = NOW()
+       WHERE id = $4`,
+      [stage.id, valueCents ?? null, opts?.notes ?? null, existingDeals[0].id]
+    );
+    return { ok: true, dealId: existingDeals[0].id, stage: stage.name, action: 'moved' };
+  }
+
+  const { rows: created } = await query<{ id: string }>(
+    `INSERT INTO crm_deals (stage_id, contact_id, conversation_id, title, value_cents, notes)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id`,
+    [
+      stage.id,
+      conv.contact_id,
+      conversationId,
+      opts?.title ?? `Atendimento: ${conv.contact_name ?? 'Contato'}`,
+      valueCents ?? 0,
+      opts?.notes ?? null,
+    ]
+  );
+  return { ok: true, dealId: created[0].id, stage: stage.name, action: 'created' };
 }
 
 export async function buildAgentTools(
@@ -171,6 +237,134 @@ export async function buildAgentTools(
             [summary ?? null, ctx.conversationId]
           );
           return { ok: true, status: 'closed' };
+        },
+      });
+    } else if (t.name === 'move_kanban_stage') {
+      tools.move_kanban_stage = tool({
+        description: t.description,
+        parameters: z.object({
+          stage_name: z.string().describe('Nome da etapa no Kanban (ex.: Proposta Enviada, Ganho, Perdido)'),
+          title: z.string().optional(),
+          value_reais: z.number().optional(),
+          notes: z.string().optional(),
+        }),
+        execute: async ({ stage_name, title, value_reais, notes }) =>
+          executeMoveKanbanStage(ctx.conversationId, stage_name, {
+            title,
+            valueReais: value_reais,
+            notes,
+          }),
+      });
+    } else if (t.name === 'add_conversation_tag') {
+      tools.add_conversation_tag = tool({
+        description: t.description,
+        parameters: z.object({ tag: z.string() }),
+        execute: async ({ tag }) => {
+          const clean = tag.trim().toLowerCase();
+          await query(
+            `UPDATE contacts ct
+             SET tags_json = CASE
+               WHEN NOT (ct.tags_json @> to_jsonb($1::text)) THEN ct.tags_json || to_jsonb($1::text)
+               ELSE ct.tags_json
+             END,
+             updated_at = NOW()
+             FROM conversations c
+             WHERE c.id = $2 AND c.contact_id = ct.id`,
+            [clean, ctx.conversationId]
+          );
+          return { ok: true, tag: clean };
+        },
+      });
+    } else if (t.name === 'update_contact_info') {
+      tools.update_contact_info = tool({
+        description: t.description,
+        parameters: z.object({
+          name: z.string().optional(),
+          phone: z.string().optional(),
+        }),
+        execute: async ({ name, phone }) => {
+          await query(
+            `UPDATE contacts ct
+             SET name = COALESCE($1, ct.name),
+                 phone = COALESCE($2, ct.phone),
+                 updated_at = NOW()
+             FROM conversations c
+             WHERE c.id = $3 AND c.contact_id = ct.id`,
+            [name ?? null, phone ?? null, ctx.conversationId]
+          );
+          return { ok: true };
+        },
+      });
+    } else if (t.name === 'transfer_to_ai_agent') {
+      tools.transfer_to_ai_agent = tool({
+        description: t.description,
+        parameters: z.object({ agent_name: z.string(), reason: z.string().optional() }),
+        execute: async ({ agent_name }) => {
+          const { rows } = await query<{ id: string }>(
+            'SELECT id FROM ai_agents WHERE LOWER(name) = LOWER($1) AND is_active = TRUE LIMIT 1',
+            [agent_name]
+          );
+          if (!rows[0]) return { ok: false, error: `Agente '${agent_name}' não encontrado.` };
+          await query(
+            'UPDATE conversations SET current_agent_id = $1, updated_at = NOW() WHERE id = $2',
+            [rows[0].id, ctx.conversationId]
+          );
+          return { ok: true, agentId: rows[0].id };
+        },
+      });
+    } else if (t.tool_type === 'prompt_action') {
+      const actionType = t.config_json.action_type ?? 'move_kanban_stage';
+      const defaultTarget = t.config_json.target_value ?? '';
+      const ruleText = t.config_json.prompt_rule
+        ? `${t.description}\nRegra: ${t.config_json.prompt_rule}`
+        : t.description;
+
+      tools[t.name] = tool({
+        description: ruleText,
+        parameters: z.object({
+          target_value: z
+            .string()
+            .optional()
+            .describe(`Valor alvo (padrão configurado: ${defaultTarget || 'dinâmico'})`),
+          notes: z.string().optional(),
+        }),
+        execute: async ({ target_value, notes }) => {
+          const target = (target_value || defaultTarget).trim();
+          if (actionType === 'move_kanban_stage') {
+            return executeMoveKanbanStage(ctx.conversationId, target || 'Em Qualificação', { notes });
+          }
+          if (actionType === 'add_tag' && target) {
+            const clean = target.toLowerCase();
+            await query(
+              `UPDATE contacts ct
+               SET tags_json = CASE
+                 WHEN NOT (ct.tags_json @> to_jsonb($1::text)) THEN ct.tags_json || to_jsonb($1::text)
+                 ELSE ct.tags_json
+               END
+               FROM conversations c
+               WHERE c.id = $2 AND c.contact_id = ct.id`,
+              [clean, ctx.conversationId]
+            );
+            return { ok: true, tag: clean };
+          }
+          if (actionType === 'transfer_queue' && target) {
+            const { rows } = await query<{ id: string }>(
+              'SELECT id FROM queues WHERE LOWER(name) = LOWER($1) LIMIT 1',
+              [target]
+            );
+            await query(
+              `UPDATE conversations SET status = 'waiting_human', queue_id = $1 WHERE id = $2`,
+              [rows[0]?.id ?? ctx.fallbackQueueId, ctx.conversationId]
+            );
+            return { ok: true, queue: target };
+          }
+          if (actionType === 'close_conversation') {
+            await query(`UPDATE conversations SET status = 'closed' WHERE id = $1`, [
+              ctx.conversationId,
+            ]);
+            return { ok: true, status: 'closed' };
+          }
+          return { ok: false, error: 'Ação não configurada.' };
         },
       });
     } else if (t.tool_type === 'http_webhook' && t.config_json.url) {
