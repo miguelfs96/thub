@@ -142,6 +142,14 @@ const worker = new Worker<AiExecutionJob>(
           .join('\n')}\nAo identificar que a conversa atingiu o critério de outra etapa, use a tool correspondente (ex.: move_kanban_stage) informando exatamente o nome da etapa acima.`
       : '';
 
+    const systemNotes = orderedMsgs
+      .filter((m) => m.sender_type === 'system')
+      .map((m) => `- ${m.content}`);
+
+    const systemNotesContext = systemNotes.length
+      ? `\n\n### Notas do Sistema\n${systemNotes.join('\n')}`
+      : '';
+
     const systemPrompt = [
       agent.system_prompt,
       agent.pause_criteria
@@ -150,14 +158,17 @@ const worker = new Worker<AiExecutionJob>(
       kanbanContext,
       ragContext,
       instructionContext,
+      systemNotesContext,
     ]
       .filter(Boolean)
       .join('');
 
-    const messages: ModelMessage[] = orderedMsgs.map((m) => ({
-      role: m.sender_type === 'contact' ? 'user' : m.sender_type === 'system' ? 'system' : 'assistant',
-      content: m.content,
-    }));
+    const messages: ModelMessage[] = orderedMsgs
+      .filter((m) => m.sender_type !== 'system')
+      .map((m) => ({
+        role: m.sender_type === 'contact' ? 'user' : 'assistant',
+        content: m.content,
+      }));
 
     let caseOpened = false;
     const tools = await buildAgentTools({
