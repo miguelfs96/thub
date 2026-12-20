@@ -101,18 +101,26 @@ export function Sidebar({
         key={item.id}
         type="button"
         title={collapsed ? item.label : undefined}
+        aria-label={collapsed ? item.label : undefined}
+        aria-current={isActive ? 'page' : undefined}
         onClick={() => onSelectModule(item.id)}
-        className={`group flex w-full items-center ${
+        className={`group relative flex w-full items-center ${
           collapsed ? 'justify-center px-2' : 'justify-between px-2.5'
-        } rounded-lg py-2 text-[13px] transition-colors ${
+        } rounded-lg py-2 text-[13px] transition-all duration-150 ${
           isActive
-            ? 'bg-[#EEF2FF] font-semibold text-[#4F6BFF]'
-            : 'font-medium text-[#4B5563] hover:bg-[#ECEEF2]/80 hover:text-[#111827]'
+            ? 'bg-white font-semibold text-[#4F6BFF] shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-[#E0E7FF]'
+            : 'font-medium text-[#4B5563] hover:bg-white/70 hover:text-[#111827]'
         }`}
       >
+        {isActive && !collapsed && (
+          <span
+            aria-hidden="true"
+            className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-[#4F6BFF]"
+          />
+        )}
         <span className="flex items-center gap-2.5 truncate">
           <Icon
-            className={`h-4 w-4 shrink-0 ${
+            className={`h-4 w-4 shrink-0 transition-colors ${
               isActive ? 'text-[#4F6BFF]' : 'text-[#6B7280] group-hover:text-[#111827]'
             }`}
           />
@@ -177,29 +185,29 @@ export function Sidebar({
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-0.5">
           <div>
             {!collapsed && (
-              <div className="mb-1 px-2.5 text-[11px] font-semibold text-[#9CA3AF]">
+              <div className="mb-1.5 px-2.5 text-[10.5px] font-semibold tracking-wider text-[#9CA3AF] uppercase">
                 Atendimento
               </div>
             )}
-            <nav className="space-y-0.5">{menuItems.map(renderItem)}</nav>
+            <nav aria-label="Atendimento" className="space-y-0.5">{menuItems.map(renderItem)}</nav>
           </div>
 
           <div>
             {!collapsed && (
-              <div className="mb-1 px-2.5 text-[11px] font-semibold text-[#9CA3AF]">
+              <div className="mb-1.5 px-2.5 text-[10.5px] font-semibold tracking-wider text-[#9CA3AF] uppercase">
                 CRM &amp; Vendas
               </div>
             )}
-            <nav className="space-y-0.5">{crmItems.map(renderItem)}</nav>
+            <nav aria-label="CRM e Vendas" className="space-y-0.5">{crmItems.map(renderItem)}</nav>
           </div>
 
           <div>
             {!collapsed && (
-              <div className="mb-1 px-2.5 text-[11px] font-semibold text-[#9CA3AF]">
+              <div className="mb-1.5 px-2.5 text-[10.5px] font-semibold tracking-wider text-[#9CA3AF] uppercase">
                 Configurações
               </div>
             )}
-            <nav className="space-y-0.5">{studioItems.map(renderItem)}</nav>
+            <nav aria-label="Configurações" className="space-y-0.5">{studioItems.map(renderItem)}</nav>
           </div>
         </div>
       </div>

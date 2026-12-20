@@ -3,7 +3,7 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
 
-  /* Paleta PayFlow Blue / Clean Neutral */
+  /* Paleta OmniHub — Neutro limpo + Brand Blue */
   --color-canvas: #F8F9FB;
   --color-sidebar: #F4F5F7;
   --color-shell: #FFFFFF;
@@ -22,6 +22,17 @@
 
   --color-border-soft: #ECEEF2;
   --color-border-muted: #E5E7EB;
+
+  /* Tokens semânticos de status */
+  --color-success-50: #ECFDF5;
+  --color-success-700: #047857;
+  --color-warning-50: #FFFBEB;
+  --color-warning-700: #B45309;
+  --color-danger-50: #FEF2F2;
+  --color-danger-700: #B91C1C;
+
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.02);
+  --shadow-card-hover: 0 8px 24px -12px rgba(15, 23, 42, 0.14);
 }
 
 @layer base {
@@ -33,6 +44,14 @@
     font-family: var(--font-sans);
     background-color: var(--color-canvas);
     color: var(--color-ink-900);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Acessibilidade de foco por teclado (WCAG 2.1 AA) */
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
   }
 
   ::-webkit-scrollbar {
@@ -56,4 +75,41 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.card-surface {
+  background-color: var(--color-shell);
+  border: 1px solid var(--color-border-soft);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.card-surface-interactive:hover {
+  border-color: color-mix(in srgb, var(--color-brand-500) 35%, transparent);
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
+}
+
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-view-in {
+  animation: view-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-view-in,
+  .card-surface {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
 }
