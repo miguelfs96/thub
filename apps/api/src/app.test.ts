@@ -4,6 +4,7 @@ import { buildApp } from './app.js';
 import { normalizeMetaWebhookPayload } from './routes/webhooks.js';
 import { normalizeWahaWebhookPayload } from './routes/whatsapp.js';
 import { controlTenantRoutes } from './routes/control-tenants.js';
+import { resolveRequestTenant } from './plugins/tenant.js';
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'test-only-secret-0123456789abcdef0123456789';
@@ -217,4 +218,30 @@ test('normalizeWahaWebhookPayload extrai mensagem de entrada e ignora fromMe', (
     },
   }, 'tenant-a');
   assert.equal(outboundIgnored, null);
+});
+
+test('resolveRequestTenant remove a porta do host local (localhost:3001, 127.0.0.1:8080, [::1]:3001)', async () => {
+  const prev = {
+    id: process.env.LOCAL_TENANT_ID,
+    slug: process.env.LOCAL_TENANT_SLUG,
+    ref: process.env.LOCAL_TENANT_SECRET_REF,
+    url: process.env.TENANT_DATABASE_URL_LOCAL_TEST_PORT,
+  };
+  process.env.LOCAL_TENANT_ID = '00000000-0000-0000-0000-000000000099';
+  process.env.LOCAL_TENANT_SLUG = 'local-test';
+  process.env.LOCAL_TENANT_SECRET_REF = 'LOCAL_TEST_PORT';
+  process.env.TENANT_DATABASE_URL_LOCAL_TEST_PORT = 'postgres://localhost/local_test';
+  try {
+    for (const host of ['localhost:3001', '127.0.0.1:8080', '[::1]:3001', 'localhost']) {
+      const tenant = await resolveRequestTenant(host);
+      assert.ok(tenant, `Esperava resolver tenant para host ${host}`);
+      assert.equal(tenant.id, '00000000-0000-0000-0000-000000000099');
+      assert.equal(tenant.slug, 'local-test');
+    }
+  } finally {
+    if (prev.id === undefined) delete process.env.LOCAL_TENANT_ID; else process.env.LOCAL_TENANT_ID = prev.id;
+    if (prev.slug === undefined) delete process.env.LOCAL_TENANT_SLUG; else process.env.LOCAL_TENANT_SLUG = prev.slug;
+    if (prev.ref === undefined) delete process.env.LOCAL_TENANT_SECRET_REF; else process.env.LOCAL_TENANT_SECRET_REF = prev.ref;
+    if (prev.url === undefined) delete process.env.TENANT_DATABASE_URL_LOCAL_TEST_PORT; else process.env.TENANT_DATABASE_URL_LOCAL_TEST_PORT = prev.url;
+  }
 });

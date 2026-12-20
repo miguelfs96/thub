@@ -16,7 +16,7 @@ declare module 'fastify' { interface FastifyRequest { tenant: RequestTenant | nu
 
 function localTenantForHost(hostHeader: string): RequestTenant | null {
   const host = hostHeader.trim().toLowerCase();
-  const hostname = host.startsWith('[') ? host.slice(1, host.indexOf(']')) : host.replace(/:\\d+$/, '');
+  const hostname = host.startsWith('[') ? host.slice(1, host.indexOf(']')) : host.replace(/:\d+$/, '');
   if (!['localhost', '127.0.0.1', '::1'].includes(hostname)) return null;
   const slug = process.env.LOCAL_TENANT_SLUG?.trim().toLowerCase();
   const id = process.env.LOCAL_TENANT_ID;
@@ -30,7 +30,7 @@ function localTenantForHost(hostHeader: string): RequestTenant | null {
 
 export async function resolveRequestTenant(hostHeader: string): Promise<RequestTenant | null> {
   const host = hostHeader.trim().toLowerCase();
-  const hostname = host.startsWith('[') ? host.slice(1, host.indexOf(']')) : host.replace(/:\\d+$/, '');
+  const hostname = host.startsWith('[') ? host.slice(1, host.indexOf(']')) : host.replace(/:\d+$/, '');
   const local = localTenantForHost(host);
   if (local) return local;
   const record = await resolveTenantByHost(host);
