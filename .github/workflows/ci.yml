@@ -72,6 +72,13 @@ jobs:
       - name: Run db unit tests
         run: npm run test:db
 
+      - name: Run Postgres isolation integration tests
+        env:
+          CONTROL_DATABASE_URL: postgresql://postgres:ci_test_password@127.0.0.1:5432/omnihub_control
+          TEST_TENANT_A_DATABASE_URL: postgresql://postgres:ci_test_password@127.0.0.1:5432/omnihub_tenant_a
+          TEST_TENANT_B_DATABASE_URL: postgresql://postgres:ci_test_password@127.0.0.1:5432/omnihub_tenant_b
+        run: npm run test:integration --workspace=@omnihub/db
+
       - name: Build and test API
         run: |
           npm run build:api
