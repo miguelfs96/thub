@@ -1,0 +1,2 @@
+- [Multi-tenant SaaS e follow-ups configuráveis](specs/saas-multitenant-followups.md) — Especificação aprovada: bancos PostgreSQL separados por empresa, follow-up genérico (barbearia, restaurante, genérico; clínica opcional), canais WhatsApp → Instagram → Facebook, domínio base configurável (`tdeti.com.br`), Contabo + S3, CI no GitHub Actions, admins de plataforma com auditoria.
+- [Fundação local de tenant (Fase 1)](specs/phase-1-local-tenant-foundation.md) — Escopo e estado da implementação local já em andamento.
