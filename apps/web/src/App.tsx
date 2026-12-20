@@ -71,18 +71,19 @@ export function App() {
   const navigateTo = (target: ModuleId) => {
     setActiveModule(target);
     setNavHistory((prev) => {
+      if (target === 'dashboard') return ['dashboard'];
       if (prev[prev.length - 1] === target) return prev;
-      return [...prev, target].slice(-5);
+      const filtered = prev.filter((item) => item !== target);
+      return [...filtered, target].slice(-8);
     });
   };
 
   const handleGoBack = () => {
-    setNavHistory((prev) => {
-      if (prev.length <= 1) return prev;
-      const next = prev.slice(0, -1);
-      setActiveModule(next[next.length - 1]);
-      return next;
-    });
+    if (navHistory.length <= 1) return;
+    const next = navHistory.slice(0, -1);
+    const previousModule = next[next.length - 1];
+    setNavHistory(next);
+    setActiveModule(previousModule);
   };
 
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Search, PanelLeft, ChevronRight, ArrowLeft } from 'lucide-react';
+import { Search, PanelLeft, ChevronRight, ArrowLeft, Home } from 'lucide-react';
 import { NAV_ITEMS, type ModuleId } from '../../types/navigation';
 
 interface HeaderProps {
@@ -12,6 +12,23 @@ interface HeaderProps {
   onSearchChange: (value: string) => void;
 }
 
+const SECTION_BY_MODULE: Record<ModuleId, string> = {
+  dashboard: 'Início',
+  inbox: 'Atendimento',
+  'ai-cases': 'Atendimento',
+  kanban: 'CRM & Vendas',
+  tasks: 'CRM & Vendas',
+  'quick-replies': 'CRM & Vendas',
+  agents: 'Configurações',
+  routers: 'Configurações',
+  followups: 'Configurações',
+  channels: 'Configurações',
+  tools: 'Configurações',
+  knowledge: 'Configurações',
+  team: 'Configurações',
+  providers: 'Configurações',
+};
+
 export function Header({
   history,
   activeModule,
@@ -23,6 +40,8 @@ export function Header({
 }: HeaderProps) {
   const canGoBack = history.length > 1;
   const searchRef = useRef<HTMLInputElement>(null);
+  const currentInfo = NAV_ITEMS.find((item) => item.id === activeModule);
+  const currentSection = SECTION_BY_MODULE[activeModule];
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -37,7 +56,7 @@ export function Header({
 
   return (
     <header className="flex h-13 shrink-0 items-center justify-between gap-4 border-b border-[#ECEEF2]/80 bg-white/70 px-3 backdrop-blur-xs">
-      {/* Esquerda: Botão Sidebar + Voltar + Breadcrumbs */}
+      {/* Esquerda: Botão Sidebar + Voltar + Breadcrumb hierárquico */}
       <div className="flex min-w-0 items-center gap-2">
         <button
           type="button"
@@ -65,31 +84,38 @@ export function Header({
         )}
 
         <nav
-          aria-label="Caminho percorrido"
+          aria-label="Navegação estrutural"
           className="flex min-w-0 items-center gap-1 overflow-x-auto text-[13px]"
         >
-          {history.map((modId, idx) => {
-            const info = NAV_ITEMS.find((item) => item.id === modId);
-            const isLast = idx === history.length - 1 && modId === activeModule;
+          <button
+            type="button"
+            onClick={() => onNavigate('dashboard')}
+            aria-current={activeModule === 'dashboard' ? 'page' : undefined}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 transition-colors ${
+              activeModule === 'dashboard'
+                ? 'bg-[#F3F4F6] font-semibold text-[#111827]'
+                : 'font-medium text-[#6B7280] hover:bg-[#ECEEF2] hover:text-[#4F6BFF]'
+            }`}
+          >
+            <Home className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Dashboard</span>
+          </button>
 
-            return (
-              <div key={`${modId}-${idx}`} className="flex shrink-0 items-center gap-1">
-                {idx > 0 && <ChevronRight className="h-3.5 w-3.5 text-[#9CA3AF]" aria-hidden="true" />}
-                <button
-                  type="button"
-                  onClick={() => onNavigate(modId)}
-                  aria-current={isLast ? 'page' : undefined}
-                  className={`rounded-md px-2 py-1 transition-colors ${
-                    isLast
-                      ? 'bg-[#F3F4F6] font-semibold text-[#111827]'
-                      : 'font-medium text-[#6B7280] hover:bg-[#ECEEF2] hover:text-[#4F6BFF]'
-                  }`}
-                >
-                  {info?.label ?? modId}
-                </button>
-              </div>
-            );
-          })}
+          {activeModule !== 'dashboard' && (
+            <>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" aria-hidden="true" />
+              <span className="shrink-0 px-1 text-[12.5px] font-medium text-[#6B7280]">
+                {currentSection}
+              </span>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" aria-hidden="true" />
+              <span
+                aria-current="page"
+                className="shrink-0 rounded-md bg-[#F3F4F6] px-2 py-1 font-semibold text-[#111827]"
+              >
+                {currentInfo?.label ?? activeModule}
+              </span>
+            </>
+          )}
         </nav>
       </div>
 
