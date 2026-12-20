@@ -95,19 +95,19 @@ export function RoutersView() {
 
       <form
         onSubmit={handleAdd}
-        className="grid grid-cols-1 gap-3 rounded-2xl border border-[#ECEEF2] bg-white p-4 sm:grid-cols-12"
+        className="grid grid-cols-1 gap-3 rounded-2xl border border-[#DCE5E2] bg-white p-4 sm:grid-cols-12"
       >
         <input
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Nome da regra"
-          className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px] sm:col-span-3"
+          className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px] sm:col-span-3"
         />
         <select
           value={conditionType}
           onChange={(e) => setConditionType(e.target.value as RoutingRuleItem['condition_type'])}
-          className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px] sm:col-span-2"
+          className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px] sm:col-span-2"
         >
           <option value="keyword">Palavra-chave</option>
           <option value="channel">Canal</option>
@@ -120,12 +120,12 @@ export function RoutersView() {
           value={conditionSummary}
           onChange={(e) => setConditionSummary(e.target.value)}
           placeholder="Condição (ex.: orçamento, preço)"
-          className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px] sm:col-span-3"
+          className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px] sm:col-span-3"
         />
         <select
           value={targetLabel}
           onChange={(e) => setTargetLabel(e.target.value)}
-          className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px] sm:col-span-2"
+          className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px] sm:col-span-2"
         >
           <option value="Triagem Geral">Triagem Geral</option>
           <option value="Agente Comercial">Agente Comercial</option>
@@ -134,7 +134,7 @@ export function RoutersView() {
         </select>
         <button
           type="submit"
-          className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-[#4F6BFF] px-3 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6] sm:col-span-2"
+          className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-[#126B55] px-3 text-[12.5px] font-semibold text-white hover:bg-[#0E5644] sm:col-span-2"
         >
           <Plus className="h-4 w-4" /> Adicionar
         </button>
@@ -144,20 +144,20 @@ export function RoutersView() {
         {rules.map((r) => (
           <div
             key={r.id}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ECEEF2] bg-white p-4"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCE5E2] bg-white p-4"
           >
             <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EEF2FF] text-[12px] font-bold text-[#4F6BFF] tabular-nums">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E9F3F0] text-[12px] font-bold text-[#126B55] tabular-nums">
                 #{r.priority}
               </span>
               <div>
                 <div className="flex items-center gap-2 text-[14px] font-bold text-[#111827]">
-                  <GitBranch className="h-3.5 w-3.5 text-[#4F6BFF]" />
+                  <GitBranch className="h-3.5 w-3.5 text-[#126B55]" />
                   {r.name}
                 </div>
                 <div className="mt-0.5 text-[12px] text-[#6B7280]">
                   Condição: <strong>{r.condition_summary}</strong> → Destino:{' '}
-                  <strong className="text-[#4F6BFF]">{r.target_label}</strong>
+                  <strong className="text-[#126B55]">{r.target_label}</strong>
                 </div>
               </div>
             </div>

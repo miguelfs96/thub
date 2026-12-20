@@ -68,7 +68,7 @@ export function ModulePlaceholder({ moduleId, onBackToDashboard }: ModulePlaceho
       <div className="rounded-2xl border border-[#E5ECE9] bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4F6BFF]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E9F3F0] text-[#126B55]">
               <Layers className="h-5 w-5" />
             </div>
             <div>
@@ -84,21 +84,21 @@ export function ModulePlaceholder({ moduleId, onBackToDashboard }: ModulePlaceho
           <button
             type="button"
             onClick={onBackToDashboard}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3.5 py-2 text-[12.5px] font-semibold text-[#111827] transition-colors hover:border-[#4F6BFF]/40 hover:bg-[#EEF2FF] hover:text-[#4F6BFF]"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3.5 py-2 text-[12.5px] font-semibold text-[#111827] transition-colors hover:border-[#126B55]/40 hover:bg-[#E9F3F0] hover:text-[#126B55]"
           >
             <ArrowLeft className="h-4 w-4" />
             Voltar ao Dashboard
           </button>
         </div>
 
-        <div className="mt-6 rounded-2xl bg-[#F8F9FB] p-5">
-          <div className="text-[12px] font-bold uppercase tracking-wider text-[#4F6BFF]">
+        <div className="mt-6 rounded-2xl bg-[#F6F8F7] p-5">
+          <div className="text-[12px] font-bold uppercase tracking-wider text-[#126B55]">
             Escopo planejado para este módulo
           </div>
           <ul className="mt-3 space-y-2.5">
             {items.map((step) => (
               <li key={step} className="flex items-start gap-2.5 text-[13.5px] text-[#374151]">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#4F6BFF]" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#126B55]" />
                 <span>{step}</span>
               </li>
             ))}

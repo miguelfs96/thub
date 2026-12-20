@@ -3,24 +3,24 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
 
-  /* Paleta OmniHub — Neutro limpo + Brand Blue */
-  --color-canvas: #F8F9FB;
-  --color-sidebar: #F4F5F7;
+  /* Paleta OmniHub — Verde Floresta (reproduzida de Regras de Follow-up) */
+  --color-canvas: #F6F8F7;
+  --color-sidebar: #EFF3F1;
   --color-shell: #FFFFFF;
 
-  --color-brand-50: #EEF2FF;
-  --color-brand-100: #E0E7FF;
-  --color-brand-400: #6B84FF;
-  --color-brand-500: #4F6BFF;
-  --color-brand-600: #3E58E6;
-  --color-brand-700: #2E44C4;
+  --color-brand-50: #E9F3F0;
+  --color-brand-100: #D6EAE3;
+  --color-brand-400: #1E8A6E;
+  --color-brand-500: #126B55;
+  --color-brand-600: #0E5644;
+  --color-brand-700: #0B4335;
 
   --color-ink-900: #111827;
   --color-ink-700: #374151;
   --color-ink-500: #6B7280;
   --color-ink-400: #9CA3AF;
 
-  --color-border-soft: #ECEEF2;
+  --color-border-soft: #DCE5E2;
   --color-border-muted: #E5E7EB;
 
   /* Tokens semânticos de status */

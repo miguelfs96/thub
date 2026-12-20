@@ -108,20 +108,20 @@ export function Sidebar({
           collapsed ? 'justify-center px-2' : 'justify-between px-2.5'
         } rounded-lg py-2 text-[13px] transition-all duration-150 ${
           isActive
-            ? 'bg-white font-semibold text-[#4F6BFF] shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-[#E0E7FF]'
+            ? 'bg-white font-semibold text-[#126B55] shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-[#D6EAE3]'
             : 'font-medium text-[#4B5563] hover:bg-white/70 hover:text-[#111827]'
         }`}
       >
         {isActive && !collapsed && (
           <span
             aria-hidden="true"
-            className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-[#4F6BFF]"
+            className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-[#126B55]"
           />
         )}
         <span className="flex items-center gap-2.5 truncate">
           <Icon
             className={`h-4 w-4 shrink-0 transition-colors ${
-              isActive ? 'text-[#4F6BFF]' : 'text-[#6B7280] group-hover:text-[#111827]'
+              isActive ? 'text-[#126B55]' : 'text-[#6B7280] group-hover:text-[#111827]'
             }`}
           />
           {!collapsed && <span className="truncate">{item.label}</span>}
@@ -132,7 +132,7 @@ export function Sidebar({
             className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums ${
               item.id === 'ai-cases'
                 ? 'bg-[#FEE2E2] text-[#DC2626]'
-                : 'bg-[#E0E7FF] text-[#4F6BFF]'
+                : 'bg-[#D6EAE3] text-[#126B55]'
             }`}
           >
             {dynamicBadge}
@@ -144,7 +144,7 @@ export function Sidebar({
 
   return (
     <aside
-      className={`flex h-full min-h-0 shrink-0 flex-col justify-between bg-[#F4F5F7] transition-all duration-200 ${
+      className={`flex h-full min-h-0 shrink-0 flex-col justify-between bg-[#EFF3F1] transition-all duration-200 ${
         collapsed ? 'w-[66px] px-2 py-3.5' : 'w-[236px] px-3 py-3.5'
       }`}
     >
@@ -156,7 +156,7 @@ export function Sidebar({
           }`}
         >
           <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#5B7BFF] to-[#3B55E6] text-white shadow-2xs">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#1E8A6E] to-[#0E5644] text-white shadow-2xs">
               <span className="text-[13px] font-extrabold">O</span>
             </div>
             {!collapsed && (
@@ -220,7 +220,7 @@ export function Sidebar({
           }`}
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E0E7FF] text-[11px] font-bold text-[#4F6BFF]">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#D6EAE3] text-[11px] font-bold text-[#126B55]">
               {initials || 'AD'}
             </div>
             {!collapsed && (

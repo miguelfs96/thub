@@ -421,7 +421,7 @@ export function PlatformAdminApp() {
       <div className="min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center p-4">
         <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/90 p-6 shadow-xl">
           <div className="flex items-center gap-3 mb-5">
-            <div className="p-2 rounded-xl bg-indigo-500/15 text-indigo-400">
+            <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400">
               <Shield className="w-6 h-6" />
             </div>
             <div>
@@ -475,7 +475,7 @@ export function PlatformAdminApp() {
 
             <button
               type="submit"
-              className="w-full rounded-lg bg-indigo-600 hover:bg-indigo-500 py-2 text-sm font-medium transition"
+              className="w-full rounded-lg bg-emerald-600 hover:bg-emerald-500 py-2 text-sm font-medium transition"
             >
               Entrar no painel
             </button>
@@ -548,7 +548,7 @@ export function PlatformAdminApp() {
             </div>
             <button
               type="submit"
-              className="w-full rounded-lg bg-indigo-600 hover:bg-indigo-500 py-2 text-sm font-medium transition"
+              className="w-full rounded-lg bg-emerald-600 hover:bg-emerald-500 py-2 text-sm font-medium transition"
             >
               Salvar nova senha e continuar
             </button>
@@ -571,7 +571,7 @@ export function PlatformAdminApp() {
       <header className="border-b border-zinc-800 bg-zinc-900/70 backdrop-blur sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <Shield className="w-5 h-5 text-indigo-400" />
+            <Shield className="w-5 h-5 text-emerald-400" />
             <span className="font-semibold text-sm">OmniHub Control Plane</span>
             {settings && (
               <span className="text-xs px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300">
@@ -647,7 +647,7 @@ export function PlatformAdminApp() {
               type="button"
               onClick={() => setTab(id)}
               className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition ${
-                tab === id ? 'bg-indigo-600 text-white' : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100'
+                tab === id ? 'bg-emerald-600 text-white' : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100'
               }`}
             >
               <Icon className="w-4 h-4" /> {label}
@@ -662,7 +662,7 @@ export function PlatformAdminApp() {
               <button
                 type="button"
                 onClick={() => setShowNewTenant((v) => !v)}
-                className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500"
+                className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500"
               >
                 <Plus className="w-4 h-4" /> Nova empresa
               </button>
@@ -687,7 +687,7 @@ export function PlatformAdminApp() {
                 <input type="email" placeholder="E-mail do admin inicial" value={tAdminEmail} onChange={(e) => setTAdminEmail(e.target.value)} required className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
                 <div className="md:col-span-2 flex justify-end gap-2">
                   <button type="button" onClick={() => setShowNewTenant(false)} className="px-3 py-1.5 rounded-lg border border-zinc-700 text-sm">Cancelar</button>
-                  <button type="submit" className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium">Criar empresa</button>
+                  <button type="submit" className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-medium">Criar empresa</button>
                 </div>
               </form>
             )}
@@ -768,7 +768,7 @@ export function PlatformAdminApp() {
               </select>
               <input type="password" placeholder="Senha inicial (opcional = convite)" value={aPassword} onChange={(e) => setAPassword(e.target.value)} className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
               <div className="md:col-span-4 flex justify-end">
-                <button type="submit" className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium">Adicionar administrador</button>
+                <button type="submit" className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-medium">Adicionar administrador</button>
               </div>
             </form>
 
@@ -799,7 +799,7 @@ export function PlatformAdminApp() {
               <label className="block text-xs text-zinc-400 mb-1">Limite máximo de empresas por servidor (`max_tenants_per_node`)</label>
               <input type="number" min={1} max={500} value={sMaxTenants} onChange={(e) => setSMaxTenants(Number(e.target.value))} required className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
             </div>
-            <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium">Salvar configurações</button>
+            <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-medium">Salvar configurações</button>
           </form>
         )}
 
@@ -808,7 +808,7 @@ export function PlatformAdminApp() {
             {audit.map((ev) => (
               <div key={ev.id} className="px-4 py-2.5 text-xs flex flex-wrap justify-between gap-2">
                 <div>
-                  <span className="font-mono text-indigo-300">{ev.action}</span>{' '}
+                  <span className="font-mono text-emerald-300">{ev.action}</span>{' '}
                   <span className="text-zinc-400">por {ev.actor_email}</span>
                   {ev.reason && <span className="text-amber-300"> — {ev.reason}</span>}
                 </div>

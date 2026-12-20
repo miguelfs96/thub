@@ -55,7 +55,7 @@ export function Header({
   }, []);
 
   return (
-    <header className="flex h-13 shrink-0 items-center justify-between gap-4 border-b border-[#ECEEF2]/80 bg-white/70 px-3 backdrop-blur-xs">
+    <header className="flex h-13 shrink-0 items-center justify-between gap-4 border-b border-[#DCE5E2]/80 bg-white/70 px-3 backdrop-blur-xs">
       {/* Esquerda: Botão Sidebar + Voltar + Breadcrumb hierárquico */}
       <div className="flex min-w-0 items-center gap-2">
         <button
@@ -63,7 +63,7 @@ export function Header({
           onClick={onToggleSidebar}
           aria-label="Recolher ou expandir menu lateral"
           title="Recolher / Expandir menu"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#6B7280] transition-colors hover:bg-[#ECEEF2] hover:text-[#111827]"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#6B7280] transition-colors hover:bg-[#DCE5E2] hover:text-[#111827]"
         >
           <PanelLeft className="h-4 w-4" />
         </button>
@@ -76,7 +76,7 @@ export function Header({
             onClick={onGoBack}
             aria-label="Voltar para a aba anterior"
             title="Voltar para a aba anterior"
-            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-[12px] font-medium text-[#6B7280] transition-colors hover:bg-[#ECEEF2] hover:text-[#111827]"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-[12px] font-medium text-[#6B7280] transition-colors hover:bg-[#DCE5E2] hover:text-[#111827]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Voltar</span>
@@ -94,7 +94,7 @@ export function Header({
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 transition-colors ${
               activeModule === 'dashboard'
                 ? 'bg-[#F3F4F6] font-semibold text-[#111827]'
-                : 'font-medium text-[#6B7280] hover:bg-[#ECEEF2] hover:text-[#4F6BFF]'
+                : 'font-medium text-[#6B7280] hover:bg-[#DCE5E2] hover:text-[#126B55]'
             }`}
           >
             <Home className="h-3.5 w-3.5" aria-hidden="true" />
@@ -132,7 +132,7 @@ export function Header({
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Buscar conversas ou módulos..."
           aria-label="Busca global"
-          className="h-8.5 w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FB] pr-14 pl-8.5 text-[12.5px] text-[#111827] placeholder-[#9CA3AF] transition-colors focus:border-[#4F6BFF] focus:bg-white focus:outline-none"
+          className="h-8.5 w-full rounded-lg border border-[#E5E7EB] bg-[#F6F8F7] pr-14 pl-8.5 text-[12.5px] text-[#111827] placeholder-[#9CA3AF] transition-colors focus:border-[#126B55] focus:bg-white focus:outline-none"
         />
         {!searchQuery && (
           <kbd className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border border-[#E5E7EB] bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#6B7280]">

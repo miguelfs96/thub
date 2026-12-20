@@ -32,10 +32,10 @@ export function LoginView({ onSuccess }: LoginViewProps) {
   }
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-[#F4F5F7] p-4">
+    <div className="flex min-h-screen w-full items-center justify-center bg-[#EFF3F1] p-4">
       <div className="w-full max-w-[420px] rounded-3xl border border-[#E5E7EB] bg-white p-8 shadow-[0_20px_50px_-15px_rgba(17,24,39,0.08)]">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#5B7BFF] to-[#3B55E6] text-white shadow-sm">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#1E8A6E] to-[#0E5644] text-white shadow-sm">
             <span className="text-[17px] font-extrabold">O</span>
           </div>
           <div>
@@ -61,7 +61,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@omnihub.local"
-                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] pr-4 pl-10 text-[13.5px] text-[#111827] focus:border-[#4F6BFF] focus:bg-white focus:outline-none"
+                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] pr-4 pl-10 text-[13.5px] text-[#111827] focus:border-[#126B55] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
@@ -78,7 +78,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Digite sua senha"
-                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] pr-4 pl-10 text-[13.5px] text-[#111827] focus:border-[#4F6BFF] focus:bg-white focus:outline-none"
+                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] pr-4 pl-10 text-[13.5px] text-[#111827] focus:border-[#126B55] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
@@ -92,7 +92,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
           <button
             type="submit"
             disabled={loading}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#4F6BFF] text-[13.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#3E58E6] disabled:opacity-60"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#126B55] text-[13.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#0E5644] disabled:opacity-60"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />

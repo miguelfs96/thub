@@ -156,7 +156,7 @@ export function ProvidersView() {
         <button
           type="button"
           onClick={() => setShowForm((v) => !v)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#4F6BFF] px-4 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#3E58E6]"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#126B55] px-4 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#0E5644]"
         >
           <Plus className="h-4 w-4" />
           Adicionar Provider
@@ -167,7 +167,7 @@ export function ProvidersView() {
       {showForm && (
         <form
           onSubmit={(e) => void handleAddProvider(e)}
-          className="rounded-2xl border border-[#C7D2FE] bg-[#EEF2FF]/50 p-5"
+          className="rounded-2xl border border-[#B8D6CB] bg-[#E9F3F0]/50 p-5"
         >
           <div className="mb-3 text-[14px] font-bold text-[#111827]">
             Novo Provider de IA
@@ -230,7 +230,7 @@ export function ProvidersView() {
                 type="checkbox"
                 checked={newFallback}
                 onChange={(e) => setNewFallback(e.target.checked)}
-                className="h-4 w-4 rounded accent-[#4F6BFF]"
+                className="h-4 w-4 rounded accent-[#126B55]"
               />
               Definir como provider de fallback
             </label>
@@ -245,7 +245,7 @@ export function ProvidersView() {
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-[#4F6BFF] px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6]"
+                className="rounded-xl bg-[#126B55] px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-[#0E5644]"
               >
                 Salvar Criptografado
               </button>
@@ -263,12 +263,12 @@ export function ProvidersView() {
           return (
             <div
               key={p.id}
-              className="flex flex-col justify-between rounded-2xl border border-[#ECEEF2] bg-white p-5"
+              className="flex flex-col justify-between rounded-2xl border border-[#DCE5E2] bg-white p-5"
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4F6BFF]">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E9F3F0] text-[#126B55]">
                       <Cpu className="h-5 w-5" />
                     </div>
                     <div>
@@ -282,13 +282,13 @@ export function ProvidersView() {
                   </div>
 
                   {p.is_fallback && (
-                    <span className="rounded-full bg-[#EEF2FF] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#4F6BFF]">
+                    <span className="rounded-full bg-[#E9F3F0] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#126B55]">
                       Fallback
                     </span>
                   )}
                 </div>
 
-                <div className="mt-4 space-y-2 rounded-xl bg-[#F8F9FB] p-3 text-[12px]">
+                <div className="mt-4 space-y-2 rounded-xl bg-[#F6F8F7] p-3 text-[12px]">
                   <div className="flex items-center justify-between">
                     <span className="text-[#6B7280]">Modelo:</span>
                     <span className="font-semibold text-[#111827]">{p.default_model}</span>
@@ -332,12 +332,12 @@ export function ProvidersView() {
                   type="button"
                   disabled={isTesting}
                   onClick={() => void handleTestConnection(p.id)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#374151] transition-colors hover:border-[#4F6BFF]/40 hover:bg-[#EEF2FF] hover:text-[#4F6BFF]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#374151] transition-colors hover:border-[#126B55]/40 hover:bg-[#E9F3F0] hover:text-[#126B55]"
                 >
                   {isTesting ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Zap className="h-3.5 w-3.5 text-[#4F6BFF]" />
+                    <Zap className="h-3.5 w-3.5 text-[#126B55]" />
                   )}
                   Testar Conexão
                 </button>

@@ -38,7 +38,7 @@ type ScopeTab = 'personal' | 'groups' | 'all';
 type StatusTab = 'ALL' | 'ai_active' | 'human' | 'ai_paused_case' | 'closed';
 
 const STATUS_LABEL: Record<ConversationStatus, { text: string; className: string }> = {
-  ai_active: { text: 'Automático', className: 'bg-[#EEF2FF] text-[#4F6BFF]' },
+  ai_active: { text: 'Automático', className: 'bg-[#E9F3F0] text-[#126B55]' },
   ai_paused_case: { text: 'Pausado (Caso)', className: 'bg-[#FEE2E2] text-[#B91C1C]' },
   waiting_human: { text: 'Fila', className: 'bg-[#FEF3C7] text-[#B45309]' },
   human_assigned: { text: 'Humano', className: 'bg-[#DCFCE7] text-[#15803D]' },
@@ -47,7 +47,7 @@ const STATUS_LABEL: Record<ConversationStatus, { text: string; className: string
 
 const CHANNEL_LABEL: Record<'whatsapp' | 'instagram' | 'messenger', { label: string; dot: string }> = {
   whatsapp: { label: 'WhatsApp', dot: 'bg-[#22C55E]' },
-  instagram: { label: 'Instagram', dot: 'bg-[#4F6BFF]' },
+  instagram: { label: 'Instagram', dot: 'bg-[#126B55]' },
   messenger: { label: 'Messenger', dot: 'bg-[#64748B]' },
 };
 
@@ -109,7 +109,7 @@ function MessageMedia({ msg, isHuman }: { msg: InboxMessage; isHuman: boolean })
       className={`mb-2 flex items-center gap-2.5 rounded-xl border px-3 py-2 text-[12px] font-semibold transition-colors ${
         isHuman
           ? 'border-white/25 bg-white/15 text-white hover:bg-white/25'
-          : 'border-[#E5E7EB] bg-[#F8F9FB] text-[#111827] hover:bg-[#EEF2FF]'
+          : 'border-[#E5E7EB] bg-[#F6F8F7] text-[#111827] hover:bg-[#E9F3F0]'
       }`}
     >
       <FileText className="h-4 w-4 shrink-0" />
@@ -148,7 +148,7 @@ function ContactAvatar({
 
   return (
     <div
-      className={`relative flex shrink-0 items-center justify-center rounded-full bg-[#EEF2FF] font-bold text-[#4F6BFF] ${sizeClass}`}
+      className={`relative flex shrink-0 items-center justify-center rounded-full bg-[#E9F3F0] font-bold text-[#126B55] ${sizeClass}`}
     >
       {avatarUrl && !imgError ? (
         <img
@@ -158,7 +158,7 @@ function ContactAvatar({
           className="h-full w-full rounded-full object-cover"
         />
       ) : isGroup ? (
-        <Users className="h-4 w-4 text-[#4F6BFF]" />
+        <Users className="h-4 w-4 text-[#126B55]" />
       ) : (
         <span>{getInitials(name || 'C')}</span>
       )}
@@ -548,8 +548,8 @@ export function InboxView({
   return (
     <div className="grid h-full min-h-0 w-full grid-cols-1 overflow-hidden bg-white lg:grid-cols-12">
       {/* COLUNA 1: Lista de Conversas (Pessoais vs Grupos) */}
-      <div className="flex h-full min-h-0 flex-col border-b border-[#ECEEF2] bg-white lg:col-span-3 lg:border-r lg:border-b-0">
-        <div className="space-y-3 border-b border-[#ECEEF2] p-3.5">
+      <div className="flex h-full min-h-0 flex-col border-b border-[#DCE5E2] bg-white lg:col-span-3 lg:border-r lg:border-b-0">
+        <div className="space-y-3 border-b border-[#DCE5E2] p-3.5">
           {/* Busca */}
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
@@ -558,18 +558,18 @@ export function InboxView({
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
               placeholder="Buscar contato ou mensagem..."
-              className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] pr-3 pl-8.5 text-[12.5px] text-[#111827] placeholder-[#9CA3AF] focus:border-[#4F6BFF] focus:bg-white focus:outline-none"
+              className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] pr-3 pl-8.5 text-[12.5px] text-[#111827] placeholder-[#9CA3AF] focus:border-[#126B55] focus:bg-white focus:outline-none"
             />
           </div>
 
           {/* Separação Pessoais vs Grupos */}
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#F4F5F7] p-1">
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#EFF3F1] p-1">
             <button
               type="button"
               onClick={() => setScopeTab('personal')}
               className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11.5px] font-semibold transition-colors ${
                 scopeTab === 'personal'
-                  ? 'bg-white text-[#4F6BFF] shadow-xs'
+                  ? 'bg-white text-[#126B55] shadow-xs'
                   : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
@@ -582,7 +582,7 @@ export function InboxView({
               onClick={() => setScopeTab('groups')}
               className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11.5px] font-semibold transition-colors ${
                 scopeTab === 'groups'
-                  ? 'bg-white text-[#4F6BFF] shadow-xs'
+                  ? 'bg-white text-[#126B55] shadow-xs'
                   : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
@@ -595,7 +595,7 @@ export function InboxView({
               onClick={() => setScopeTab('all')}
               className={`rounded-lg py-1.5 text-[11.5px] font-semibold transition-colors ${
                 scopeTab === 'all'
-                  ? 'bg-white text-[#4F6BFF] shadow-xs'
+                  ? 'bg-white text-[#126B55] shadow-xs'
                   : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
@@ -620,8 +620,8 @@ export function InboxView({
                 onClick={() => setStatusTab(tab.id)}
                 className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
                   statusTab === tab.id
-                    ? 'bg-[#4F6BFF] text-white'
-                    : 'bg-[#F8F9FB] text-[#6B7280] hover:bg-[#EEF2FF] hover:text-[#4F6BFF]'
+                    ? 'bg-[#126B55] text-white'
+                    : 'bg-[#F6F8F7] text-[#6B7280] hover:bg-[#E9F3F0] hover:text-[#126B55]'
                 }`}
               >
                 {tab.label}
@@ -630,14 +630,14 @@ export function InboxView({
           </div>
 
           {/* Controle Global da IA: Pessoais vs Grupos */}
-          <div className="flex items-center justify-between gap-1.5 rounded-xl border border-[#ECEEF2] bg-[#F8F9FB] p-1 text-[11px]">
+          <div className="flex items-center justify-between gap-1.5 rounded-xl border border-[#DCE5E2] bg-[#F6F8F7] p-1 text-[11px]">
             <button
               type="button"
               onClick={() => void handleToggleGlobalAi('reply_personal')}
               title="Habilitar ou desabilitar IA automaticamente em chats pessoais"
               className={`flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1 font-semibold transition-colors ${
                 aiControl.reply_personal
-                  ? 'bg-[#EEF2FF] text-[#4F6BFF]'
+                  ? 'bg-[#E9F3F0] text-[#126B55]'
                   : 'bg-white text-[#9CA3AF]'
               }`}
             >
@@ -651,7 +651,7 @@ export function InboxView({
               title="Grupos ignorados por padrão. Clique para habilitar ou desabilitar IA em grupos"
               className={`flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1 font-semibold transition-colors ${
                 aiControl.reply_groups
-                  ? 'bg-[#EEF2FF] text-[#4F6BFF]'
+                  ? 'bg-[#E9F3F0] text-[#126B55]'
                   : 'bg-white text-[#9CA3AF]'
               }`}
             >
@@ -679,7 +679,7 @@ export function InboxView({
                   onClick={() => setSelectedId(conv.id)}
                   className={`flex w-full items-start gap-2.5 border-l-2 p-3.5 text-left transition-colors ${
                     isSelected
-                      ? 'border-l-[#4F6BFF] bg-[#EEF2FF]/60'
+                      ? 'border-l-[#126B55] bg-[#E9F3F0]/60'
                       : 'border-l-transparent hover:bg-[#F9FAFB]'
                   }`}
                 >
@@ -726,7 +726,7 @@ export function InboxView({
       </div>
 
       {/* COLUNA 2: Chat Central Formatado */}
-      <div className="flex h-full min-h-0 flex-col bg-[#F8F9FB] lg:col-span-6">
+      <div className="flex h-full min-h-0 flex-col bg-[#F6F8F7] lg:col-span-6">
         {!activeConversation ? (
           <div className="flex flex-1 items-center justify-center p-8 text-[13.5px] text-[#6B7280]">
             Selecione uma conversa ao lado para iniciar o atendimento.
@@ -734,7 +734,7 @@ export function InboxView({
         ) : (
           <>
             {/* Header do Chat */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEEF2] bg-white px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCE5E2] bg-white px-4 py-3">
               <div className="flex items-center gap-3">
                 <ContactAvatar
                   name={activeConversation.contact_name}
@@ -788,8 +788,8 @@ export function InboxView({
                       }
                       className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11.5px] font-semibold transition-colors ${
                         activeAndRunning
-                          ? 'border-[#4F6BFF]/30 bg-[#EEF2FF] text-[#4F6BFF] hover:bg-[#E0E7FF]'
-                          : 'border-[#E5E7EB] bg-[#F8F9FB] text-[#6B7280] hover:border-[#4F6BFF]/40 hover:text-[#4F6BFF]'
+                          ? 'border-[#126B55]/30 bg-[#E9F3F0] text-[#126B55] hover:bg-[#D6EAE3]'
+                          : 'border-[#E5E7EB] bg-[#F6F8F7] text-[#6B7280] hover:border-[#126B55]/40 hover:text-[#126B55]'
                       }`}
                     >
                       <Bot className="h-3.5 w-3.5" />
@@ -803,7 +803,7 @@ export function InboxView({
                   <button
                     type="button"
                     onClick={() => void handleReturnToAi()}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#4F6BFF]/30 bg-[#EEF2FF] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#4F6BFF] hover:bg-[#E0E7FF]"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#126B55]/30 bg-[#E9F3F0] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#126B55] hover:bg-[#D6EAE3]"
                   >
                     <Bot className="h-3.5 w-3.5" />
                     Devolver IA
@@ -815,7 +815,7 @@ export function InboxView({
                     <button
                       type="button"
                       onClick={() => void handleTakeover()}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#4F6BFF] px-2.5 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[#3E58E6]"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#126B55] px-2.5 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[#0E5644]"
                     >
                       <UserCheck className="h-3.5 w-3.5" />
                       Assumir
@@ -828,7 +828,7 @@ export function InboxView({
                     onClick={() => void handleCloseConversation()}
                     className="inline-flex items-center gap-1 rounded-xl border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-[#374151] hover:bg-[#F3F4F6]"
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#4F6BFF]" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#126B55]" />
                     Fechar
                   </button>
                 )}
@@ -853,7 +853,7 @@ export function InboxView({
                 <button
                   type="button"
                   onClick={onNavigateToCases}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#4F6BFF] px-2.5 py-1 text-[11.5px] font-semibold text-white hover:bg-[#3E58E6]"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#126B55] px-2.5 py-1 text-[11.5px] font-semibold text-white hover:bg-[#0E5644]"
                 >
                   Abrir Caso <ArrowRight className="h-3 w-3" />
                 </button>
@@ -886,7 +886,7 @@ export function InboxView({
 
                     {isSystem ? (
                       <div className="flex justify-center py-1">
-                        <span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-[11px] font-medium text-[#4F6BFF]">
+                        <span className="rounded-full bg-[#E9F3F0] px-3 py-1 text-[11px] font-medium text-[#126B55]">
                           {msg.content} • {formatShortTime(msg.created_at)}
                         </span>
                       </div>
@@ -927,7 +927,7 @@ export function InboxView({
                                 setReactPickerMsgId((curr) => (curr === msg.id ? null : msg.id))
                               }
                               title="Reagir com emoji"
-                              className="rounded-lg border border-[#E5E7EB] bg-white p-1.5 text-[#6B7280] shadow-xs hover:text-[#4F6BFF]"
+                              className="rounded-lg border border-[#E5E7EB] bg-white p-1.5 text-[#6B7280] shadow-xs hover:text-[#126B55]"
                             >
                               <SmilePlus className="h-3.5 w-3.5" />
                             </button>
@@ -935,7 +935,7 @@ export function InboxView({
                               type="button"
                               onClick={() => setReplyingTo(msg)}
                               title="Responder mensagem"
-                              className="rounded-lg border border-[#E5E7EB] bg-white p-1.5 text-[#6B7280] shadow-xs hover:text-[#4F6BFF]"
+                              className="rounded-lg border border-[#E5E7EB] bg-white p-1.5 text-[#6B7280] shadow-xs hover:text-[#126B55]"
                             >
                               <Reply className="h-3.5 w-3.5" />
                             </button>
@@ -961,16 +961,16 @@ export function InboxView({
                           <div
                             className={`rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed shadow-xs ${
                               isContact
-                                ? 'rounded-bl-sm border border-[#ECEEF2] bg-white text-[#111827]'
+                                ? 'rounded-bl-sm border border-[#DCE5E2] bg-white text-[#111827]'
                                 : isAi
-                                  ? 'rounded-br-sm bg-[#EEF2FF] text-[#1E293B] ring-1 ring-[#C7D2FE]'
-                                  : 'rounded-br-sm bg-[#4F6BFF] text-white'
+                                  ? 'rounded-br-sm bg-[#E9F3F0] text-[#1E293B] ring-1 ring-[#B8D6CB]'
+                                  : 'rounded-br-sm bg-[#126B55] text-white'
                             }`}
                           >
                             {(isAi || isHuman) && (
                               <div
                                 className={`mb-1 flex items-center gap-1 text-[10.5px] font-bold ${
-                                  isAi ? 'text-[#4F6BFF]' : 'text-white/85'
+                                  isAi ? 'text-[#126B55]' : 'text-white/85'
                                 }`}
                               >
                                 {isAi && <Bot className="h-3 w-3" />}
@@ -988,7 +988,7 @@ export function InboxView({
                                 className={`mb-2 rounded-lg border-l-2 px-2.5 py-1.5 text-[11.5px] ${
                                   isHuman
                                     ? 'border-white/70 bg-white/15 text-white/90'
-                                    : 'border-[#4F6BFF] bg-[#F8F9FB] text-[#4B5563]'
+                                    : 'border-[#126B55] bg-[#F6F8F7] text-[#4B5563]'
                                 }`}
                               >
                                 <div className="line-clamp-2">
@@ -1040,7 +1040,7 @@ export function InboxView({
                               type="button"
                               onClick={() => setReplyingTo(msg)}
                               title="Responder mensagem"
-                              className="rounded-lg border border-[#E5E7EB] bg-white p-1.5 text-[#6B7280] shadow-xs hover:text-[#4F6BFF]"
+                              className="rounded-lg border border-[#E5E7EB] bg-white p-1.5 text-[#6B7280] shadow-xs hover:text-[#126B55]"
                             >
                               <Reply className="h-3.5 w-3.5" />
                             </button>
@@ -1050,7 +1050,7 @@ export function InboxView({
                                 setReactPickerMsgId((curr) => (curr === msg.id ? null : msg.id))
                               }
                               title="Reagir com emoji"
-                              className="rounded-lg border border-[#E5E7EB] bg-white p-1.5 text-[#6B7280] shadow-xs hover:text-[#4F6BFF]"
+                              className="rounded-lg border border-[#E5E7EB] bg-white p-1.5 text-[#6B7280] shadow-xs hover:text-[#126B55]"
                             >
                               <SmilePlus className="h-3.5 w-3.5" />
                             </button>
@@ -1080,11 +1080,11 @@ export function InboxView({
             </div>
 
             {/* Composer estilo Deskcomm (Responder / Nota interna) */}
-            <div className="border-t border-[#ECEEF2] bg-white p-3.5">
+            <div className="border-t border-[#DCE5E2] bg-white p-3.5">
               {replyingTo && (
-                <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-2 border-[#4F6BFF] bg-[#EEF2FF]/70 px-3 py-2 text-[12px]">
+                <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-2 border-[#126B55] bg-[#E9F3F0]/70 px-3 py-2 text-[12px]">
                   <div className="min-w-0">
-                    <div className="font-bold text-[#4F6BFF]">
+                    <div className="font-bold text-[#126B55]">
                       Respondendo a mensagem
                     </div>
                     <div className="truncate text-[#374151]">{replyingTo.content}</div>
@@ -1106,8 +1106,8 @@ export function InboxView({
                     onClick={() => setComposerMode('reply')}
                     className={`rounded-lg px-3 py-1 text-[11.5px] font-semibold transition-colors ${
                       composerMode === 'reply'
-                        ? 'bg-[#4F6BFF] text-white'
-                        : 'bg-[#F4F5F7] text-[#6B7280] hover:text-[#111827]'
+                        ? 'bg-[#126B55] text-white'
+                        : 'bg-[#EFF3F1] text-[#6B7280] hover:text-[#111827]'
                     }`}
                   >
                     Responder
@@ -1118,7 +1118,7 @@ export function InboxView({
                     className={`rounded-lg px-3 py-1 text-[11.5px] font-semibold transition-colors ${
                       composerMode === 'note'
                         ? 'bg-[#FEF3C7] text-[#92400E] ring-1 ring-[#FDE68A]'
-                        : 'bg-[#F4F5F7] text-[#6B7280] hover:text-[#111827]'
+                        : 'bg-[#EFF3F1] text-[#6B7280] hover:text-[#111827]'
                     }`}
                   >
                     Nota interna
@@ -1130,7 +1130,7 @@ export function InboxView({
                     <button
                       type="button"
                       onClick={() => setShowQuickReplies((v) => !v)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] bg-[#F8F9FB] px-2.5 py-1 text-[11.5px] font-semibold text-[#4F6BFF] hover:bg-[#EEF2FF]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] bg-[#F6F8F7] px-2.5 py-1 text-[11.5px] font-semibold text-[#126B55] hover:bg-[#E9F3F0]"
                     >
                       <Zap className="h-3.5 w-3.5" /> Respostas Rápidas
                     </button>
@@ -1149,9 +1149,9 @@ export function InboxView({
                                 setDraft(qr.content);
                                 setShowQuickReplies(false);
                               }}
-                              className="flex w-full flex-col rounded-xl px-2.5 py-1.5 text-left hover:bg-[#EEF2FF]"
+                              className="flex w-full flex-col rounded-xl px-2.5 py-1.5 text-left hover:bg-[#E9F3F0]"
                             >
-                              <span className="font-mono text-[11px] font-bold text-[#4F6BFF]">
+                              <span className="font-mono text-[11px] font-bold text-[#126B55]">
                                 {qr.shortcut} — {qr.title}
                               </span>
                               <span className="line-clamp-1 text-[11.5px] text-[#4B5563]">
@@ -1186,14 +1186,14 @@ export function InboxView({
                   className={`flex-1 resize-none rounded-xl border px-3.5 py-2 text-[13px] text-[#111827] placeholder-[#9CA3AF] focus:outline-none disabled:opacity-60 ${
                     composerMode === 'note'
                       ? 'border-[#FDE68A] bg-[#FFFBEB]'
-                      : 'border-[#E5E7EB] bg-[#F8F9FB] focus:border-[#4F6BFF] focus:bg-white'
+                      : 'border-[#E5E7EB] bg-[#F6F8F7] focus:border-[#126B55] focus:bg-white'
                   }`}
                 />
                 <button
                   type="button"
                   onClick={() => void handleSendMessage()}
                   disabled={!draft.trim() || sending || activeConversation.status === 'closed'}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#4F6BFF] px-4 text-[12.5px] font-semibold text-white shadow-xs transition-colors hover:bg-[#3E58E6] disabled:opacity-50"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#126B55] px-4 text-[12.5px] font-semibold text-white shadow-xs transition-colors hover:bg-[#0E5644] disabled:opacity-50"
                 >
                   <Send className="h-4 w-4" />
                   <span>Enviar</span>
@@ -1205,11 +1205,11 @@ export function InboxView({
       </div>
 
       {/* COLUNA 3: Painel Direito (Detalhes do Contato & Tags) */}
-      <div className="hidden h-full min-h-0 flex-col gap-4 overflow-y-auto border-l border-[#ECEEF2] bg-white p-4 lg:col-span-3 lg:flex">
+      <div className="hidden h-full min-h-0 flex-col gap-4 overflow-y-auto border-l border-[#DCE5E2] bg-white p-4 lg:col-span-3 lg:flex">
         {activeConversation ? (
           <>
             {/* Card Contato */}
-            <div className="rounded-2xl border border-[#ECEEF2] bg-[#F8F9FB] p-4">
+            <div className="rounded-2xl border border-[#DCE5E2] bg-[#F6F8F7] p-4">
               <div className="text-[11px] font-bold uppercase tracking-wider text-[#9CA3AF]">
                 Contato
               </div>
@@ -1231,7 +1231,7 @@ export function InboxView({
                 </div>
               </div>
 
-              <div className="mt-3.5 space-y-1.5 border-t border-[#ECEEF2] pt-3 text-[12px]">
+              <div className="mt-3.5 space-y-1.5 border-t border-[#DCE5E2] pt-3 text-[12px]">
                 <div className="flex justify-between">
                   <span className="text-[#6B7280]">Tipo:</span>
                   <span className="font-semibold text-[#111827]">
@@ -1246,7 +1246,7 @@ export function InboxView({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#6B7280]">Agente / Fila:</span>
-                  <span className="font-semibold text-[#4F6BFF]">
+                  <span className="font-semibold text-[#126B55]">
                     {activeConversation.agent_name ?? activeConversation.queue_name ?? 'Triagem'}
                   </span>
                 </div>
@@ -1255,7 +1255,7 @@ export function InboxView({
               <button
                 type="button"
                 onClick={() => void handleSendToKanban()}
-                className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#4F6BFF]/30 bg-white py-2 text-[12px] font-semibold text-[#4F6BFF] transition-colors hover:bg-[#EEF2FF]"
+                className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#126B55]/30 bg-white py-2 text-[12px] font-semibold text-[#126B55] transition-colors hover:bg-[#E9F3F0]"
               >
                 <Kanban className="h-3.5 w-3.5" />
                 {dealCreatedMsg ? 'Enviado para o Kanban!' : 'Enviar para o Funil (Kanban)'}
@@ -1264,9 +1264,9 @@ export function InboxView({
 
             {/* Resumo IA */}
             {activeConversation.ai_summary && (
-              <div className="rounded-2xl border border-[#E0E7FF] bg-[#EEF2FF]/60 p-4">
-                <div className="flex items-center gap-1.5 text-[11.5px] font-bold text-[#2E44C4]">
-                  <Sparkles className="h-3.5 w-3.5 text-[#4F6BFF]" />
+              <div className="rounded-2xl border border-[#D6EAE3] bg-[#E9F3F0]/60 p-4">
+                <div className="flex items-center gap-1.5 text-[11.5px] font-bold text-[#0B4335]">
+                  <Sparkles className="h-3.5 w-3.5 text-[#126B55]" />
                   Resumo da IA
                 </div>
                 <p className="mt-1.5 text-[12px] leading-relaxed text-[#374151]">
@@ -1276,9 +1276,9 @@ export function InboxView({
             )}
 
             {/* Tags da Conversa */}
-            <div className="rounded-2xl border border-[#ECEEF2] bg-white p-4">
+            <div className="rounded-2xl border border-[#DCE5E2] bg-white p-4">
               <div className="flex items-center gap-1.5 text-[12.5px] font-bold text-[#111827]">
-                <Tag className="h-3.5 w-3.5 text-[#4F6BFF]" />
+                <Tag className="h-3.5 w-3.5 text-[#126B55]" />
                 Tags da conversa
               </div>
 
@@ -1289,7 +1289,7 @@ export function InboxView({
                   (activeConversation.contact_tags ?? []).map((tag) => (
                     <span
                       key={tag}
-                      className="inline-flex items-center gap-1 rounded-full bg-[#EEF2FF] px-2.5 py-1 text-[11px] font-semibold text-[#4F6BFF]"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#E9F3F0] px-2.5 py-1 text-[11px] font-semibold text-[#126B55]"
                     >
                       {tag}
                       <button
@@ -1320,11 +1320,11 @@ export function InboxView({
                   value={newTag}
                   onChange={(e) => setNewTag(e.target.value)}
                   placeholder="Nova tag..."
-                  className="h-8 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-2.5 text-[12px] focus:border-[#4F6BFF] focus:bg-white focus:outline-none"
+                  className="h-8 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-2.5 text-[12px] focus:border-[#126B55] focus:bg-white focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#4F6BFF] text-white hover:bg-[#3E58E6]"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#126B55] text-white hover:bg-[#0E5644]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
@@ -1336,7 +1336,7 @@ export function InboxView({
                     key={tag}
                     type="button"
                     onClick={() => handleAddTag(tag)}
-                    className="rounded-lg border border-[#E5E7EB] bg-[#F8F9FB] px-2 py-0.5 text-[10.5px] font-medium text-[#4B5563] hover:border-[#4F6BFF]/40 hover:bg-[#EEF2FF] hover:text-[#4F6BFF]"
+                    className="rounded-lg border border-[#E5E7EB] bg-[#F6F8F7] px-2 py-0.5 text-[10.5px] font-medium text-[#4B5563] hover:border-[#126B55]/40 hover:bg-[#E9F3F0] hover:text-[#126B55]"
                   >
                     + {tag}
                   </button>

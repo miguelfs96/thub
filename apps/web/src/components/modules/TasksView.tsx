@@ -40,7 +40,7 @@ const TYPE_LABEL: Record<TaskItem['task_type'], string> = {
 };
 
 const MEMBER_COLORS = [
-  'bg-[#4F6BFF] text-white',
+  'bg-[#126B55] text-white',
   'bg-[#0EA5E9] text-white',
   'bg-[#10B981] text-white',
   'bg-[#8B5CF6] text-white',
@@ -303,7 +303,7 @@ export function TasksView() {
           <button
             type="button"
             onClick={() => openNewModal(cursorDate, 9)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#4F6BFF] px-4 text-[12.5px] font-semibold text-white shadow-xs hover:bg-[#3E58E6]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#126B55] px-4 text-[12.5px] font-semibold text-white shadow-xs hover:bg-[#0E5644]"
           >
             <Plus className="h-4 w-4" /> Novo agendamento
           </button>
@@ -311,7 +311,7 @@ export function TasksView() {
       </div>
 
       {/* Barra de Navegação + Filtro da Equipe + Dia/Semana/Mês */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ECEEF2] bg-white px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCE5E2] bg-white px-4 py-3">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -341,7 +341,7 @@ export function TasksView() {
               className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
                 selectedMemberId === 'ALL'
                   ? 'bg-[#111827] text-white'
-                  : 'bg-[#F4F5F7] text-[#4B5563] hover:bg-[#E5E7EB]'
+                  : 'bg-[#EFF3F1] text-[#4B5563] hover:bg-[#E5E7EB]'
               }`}
             >
               Equipe ({team.length})
@@ -349,7 +349,7 @@ export function TasksView() {
 
             {team.map((member) => {
               const isSelected = selectedMemberId === member.id;
-              const color = memberColorMap.get(member.id) ?? 'bg-[#4F6BFF] text-white';
+              const color = memberColorMap.get(member.id) ?? 'bg-[#126B55] text-white';
               return (
                 <button
                   key={member.id}
@@ -371,7 +371,7 @@ export function TasksView() {
           </div>
 
           {/* Seletor Dia / Semana / Mês */}
-          <div className="flex items-center rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] p-0.5 text-[12px] font-semibold">
+          <div className="flex items-center rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] p-0.5 text-[12px] font-semibold">
             {(
               [
                 { id: 'day', label: 'Dia' },
@@ -385,7 +385,7 @@ export function TasksView() {
                 onClick={() => setViewMode(m.id)}
                 className={`rounded-lg px-3 py-1 transition-colors ${
                   viewMode === m.id
-                    ? 'bg-[#4F6BFF] text-white shadow-2xs'
+                    ? 'bg-[#126B55] text-white shadow-2xs'
                     : 'text-[#6B7280] hover:text-[#111827]'
                 }`}
               >
@@ -397,7 +397,7 @@ export function TasksView() {
       </div>
 
       {/* Abas & Lista Compacta de Compromissos */}
-      <div className="rounded-2xl border border-[#ECEEF2] bg-white p-4">
+      <div className="rounded-2xl border border-[#DCE5E2] bg-white p-4">
         <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-[#F1F3F6] pb-2.5">
           {(
             [
@@ -418,7 +418,7 @@ export function TasksView() {
               onClick={() => setStatusFilter(tab.id)}
               className={`rounded-lg px-3 py-1 text-[12px] font-semibold transition-colors ${
                 statusFilter === tab.id
-                  ? 'bg-[#EEF2FF] text-[#4F6BFF]'
+                  ? 'bg-[#E9F3F0] text-[#126B55]'
                   : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
@@ -429,7 +429,7 @@ export function TasksView() {
 
         {loading ? (
           <div className="flex justify-center py-6">
-            <Loader2 className="h-5 w-5 animate-spin text-[#4F6BFF]" />
+            <Loader2 className="h-5 w-5 animate-spin text-[#126B55]" />
           </div>
         ) : listTasks.length === 0 ? (
           <div className="py-4 text-center text-[12.5px] text-[#9CA3AF]">
@@ -439,7 +439,7 @@ export function TasksView() {
           <div className="max-h-48 divide-y divide-[#F3F4F6] overflow-y-auto">
             {listTasks.slice(0, 8).map((task) => {
               const memberColor = task.assigned_user_id
-                ? memberColorMap.get(task.assigned_user_id) ?? 'bg-[#4F6BFF] text-white'
+                ? memberColorMap.get(task.assigned_user_id) ?? 'bg-[#126B55] text-white'
                 : 'bg-[#E5E7EB] text-[#374151]';
               const dt = task.due_at ? new Date(task.due_at) : null;
 
@@ -449,7 +449,7 @@ export function TasksView() {
                   className="flex flex-wrap items-center justify-between gap-3 py-2.5"
                 >
                   <div className="flex items-center gap-4">
-                    <div className="w-24 shrink-0 border-l-2 border-[#4F6BFF] pl-2.5 text-[11.5px] tabular-nums">
+                    <div className="w-24 shrink-0 border-l-2 border-[#126B55] pl-2.5 text-[11.5px] tabular-nums">
                       <div className="font-bold text-[#111827]">
                         {dt ? dt.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) : 'Sem data'}
                       </div>
@@ -492,7 +492,7 @@ export function TasksView() {
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                         task.status === 'done'
                           ? 'bg-[#DCFCE7] text-[#15803D]'
-                          : 'bg-[#EEF2FF] text-[#4F6BFF]'
+                          : 'bg-[#E9F3F0] text-[#126B55]'
                       }`}
                     >
                       <CheckCircle2 className="h-3 w-3" />
@@ -502,7 +502,7 @@ export function TasksView() {
                     <button
                       type="button"
                       onClick={() => openRescheduleModal(task)}
-                      className="text-[12px] font-semibold text-[#4B5563] hover:text-[#4F6BFF]"
+                      className="text-[12px] font-semibold text-[#4B5563] hover:text-[#126B55]"
                     >
                       Remarcar
                     </button>
@@ -524,10 +524,10 @@ export function TasksView() {
       </div>
 
       {/* CALENDÁRIO: Mês / Semana / Dia */}
-      <div className="overflow-hidden rounded-2xl border border-[#ECEEF2] bg-white">
+      <div className="overflow-hidden rounded-2xl border border-[#DCE5E2] bg-white">
         {viewMode === 'month' && (
           <>
-            <div className="grid grid-cols-7 border-b border-[#ECEEF2] bg-[#F8F9FB] text-center text-[11px] font-bold text-[#6B7280]">
+            <div className="grid grid-cols-7 border-b border-[#DCE5E2] bg-[#F6F8F7] text-center text-[11px] font-bold text-[#6B7280]">
               {WEEKDAYS_SHORT.map((day) => (
                 <div key={day} className="py-2.5">
                   {day}
@@ -546,14 +546,14 @@ export function TasksView() {
                   <div
                     key={key}
                     onClick={() => openNewModal(cellDate, 9)}
-                    className={`min-h-[105px] cursor-pointer p-2 transition-colors hover:bg-[#F8F9FB] ${
+                    className={`min-h-[105px] cursor-pointer p-2 transition-colors hover:bg-[#F6F8F7] ${
                       isCurrentMonth ? 'bg-white' : 'bg-[#FAFAFB] text-[#9CA3AF]'
                     }`}
                   >
                     <div className="mb-1.5 flex items-center justify-between">
                       <span
                         className={`flex h-6 w-6 items-center justify-center rounded-full text-[11.5px] font-bold tabular-nums ${
-                          isToday ? 'bg-[#4F6BFF] text-white' : ''
+                          isToday ? 'bg-[#126B55] text-white' : ''
                         }`}
                       >
                         {cellDate.getDate()}
@@ -578,7 +578,7 @@ export function TasksView() {
                             className={`truncate rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold ${
                               ev.status === 'done'
                                 ? 'bg-[#F3F4F6] text-[#9CA3AF] line-through'
-                                : 'bg-[#EEF2FF] text-[#2E44C4] hover:bg-[#E0E7FF]'
+                                : 'bg-[#E9F3F0] text-[#0B4335] hover:bg-[#D6EAE3]'
                             }`}
                             title={`${time} ${ev.title} (${ev.assigned_user_name ?? 'Equipe'})`}
                           >
@@ -587,7 +587,7 @@ export function TasksView() {
                         );
                       })}
                       {dayEvents.length > 3 && (
-                        <div className="px-1 text-[10px] font-semibold text-[#4F6BFF]">
+                        <div className="px-1 text-[10px] font-semibold text-[#126B55]">
                           +{dayEvents.length - 3} mais
                         </div>
                       )}
@@ -602,7 +602,7 @@ export function TasksView() {
         {viewMode === 'week' && (
           <div className="overflow-x-auto">
             <div className="min-w-[780px]">
-              <div className="grid grid-cols-8 border-b border-[#ECEEF2] bg-[#F8F9FB] text-center text-[11px] font-bold text-[#6B7280]">
+              <div className="grid grid-cols-8 border-b border-[#DCE5E2] bg-[#F6F8F7] text-center text-[11px] font-bold text-[#6B7280]">
                 <div className="py-2.5">Hora</div>
                 {weekDays.map((d) => {
                   const key = toDateKey(d);
@@ -612,7 +612,7 @@ export function TasksView() {
                       <span>{WEEKDAYS_SHORT[d.getDay()]} </span>
                       <span
                         className={`ml-1 inline-flex h-5 w-5 items-center justify-center rounded-full tabular-nums ${
-                          isToday ? 'bg-[#4F6BFF] text-white' : 'text-[#111827]'
+                          isToday ? 'bg-[#126B55] text-white' : 'text-[#111827]'
                         }`}
                       >
                         {d.getDate()}
@@ -638,7 +638,7 @@ export function TasksView() {
                         <div
                           key={`${key}-${hour}`}
                           onClick={() => openNewModal(d, hour)}
-                          className="min-h-[48px] cursor-pointer p-1 hover:bg-[#F8F9FB]"
+                          className="min-h-[48px] cursor-pointer p-1 hover:bg-[#F6F8F7]"
                         >
                           {slotEvents.map((ev) => (
                             <div
@@ -647,10 +647,10 @@ export function TasksView() {
                                 e.stopPropagation();
                                 openRescheduleModal(ev);
                               }}
-                              className="mb-1 rounded-lg border-l-2 border-[#4F6BFF] bg-[#EEF2FF] px-2 py-1 text-[11px] font-semibold text-[#1E293B]"
+                              className="mb-1 rounded-lg border-l-2 border-[#126B55] bg-[#E9F3F0] px-2 py-1 text-[11px] font-semibold text-[#1E293B]"
                             >
                               <div className="truncate">{ev.title}</div>
-                              <div className="truncate text-[10px] text-[#4F6BFF]">
+                              <div className="truncate text-[10px] text-[#126B55]">
                                 {ev.assigned_user_name ?? 'Equipe'}
                               </div>
                             </div>
@@ -676,7 +676,7 @@ export function TasksView() {
                 <div
                   key={hour}
                   onClick={() => openNewModal(cursorDate, hour)}
-                  className="flex cursor-pointer items-stretch hover:bg-[#F8F9FB]"
+                  className="flex cursor-pointer items-stretch hover:bg-[#F6F8F7]"
                 >
                   <div className="flex w-20 shrink-0 items-center justify-center border-r border-[#F1F3F6] py-3.5 text-[12px] font-semibold text-[#9CA3AF] tabular-nums">
                     {String(hour).padStart(2, '0')}:00
@@ -689,11 +689,11 @@ export function TasksView() {
                           e.stopPropagation();
                           openRescheduleModal(ev);
                         }}
-                        className="flex items-center gap-2 rounded-xl border border-[#C7D2FE] bg-[#EEF2FF] px-3 py-1.5 text-[12px] font-semibold text-[#111827]"
+                        className="flex items-center gap-2 rounded-xl border border-[#B8D6CB] bg-[#E9F3F0] px-3 py-1.5 text-[12px] font-semibold text-[#111827]"
                       >
-                        <Clock className="h-3.5 w-3.5 text-[#4F6BFF]" />
+                        <Clock className="h-3.5 w-3.5 text-[#126B55]" />
                         <span>{ev.title}</span>
-                        <span className="text-[11px] text-[#4F6BFF]">
+                        <span className="text-[11px] text-[#126B55]">
                           • {ev.assigned_user_name ?? 'Equipe'}
                         </span>
                       </div>
@@ -715,7 +715,7 @@ export function TasksView() {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-[16px] font-bold text-[#111827]">
-                <CalendarIcon className="h-4 w-4 text-[#4F6BFF]" />
+                <CalendarIcon className="h-4 w-4 text-[#126B55]" />
                 {editingTaskId ? 'Remarcar Agendamento' : 'Novo Agendamento'}
               </div>
               <button
@@ -737,7 +737,7 @@ export function TasksView() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Ex.: Reunião de Proposta — João Silva"
-                className="mt-1 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[13px]"
+                className="mt-1 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[13px]"
               />
             </div>
 
@@ -747,7 +747,7 @@ export function TasksView() {
                 <select
                   value={taskType}
                   onChange={(e) => setTaskType(e.target.value as TaskItem['task_type'])}
-                  className="mt-1 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[13px]"
+                  className="mt-1 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[13px]"
                 >
                   <option value="meeting">Reunião</option>
                   <option value="follow_up">Retorno</option>
@@ -763,7 +763,7 @@ export function TasksView() {
                 <select
                   value={assignedUserId}
                   onChange={(e) => setAssignedUserId(e.target.value)}
-                  className="mt-1 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[13px]"
+                  className="mt-1 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[13px]"
                 >
                   {team.map((u) => (
                     <option key={u.id} value={u.id}>
@@ -783,7 +783,7 @@ export function TasksView() {
                 required
                 value={dueAt}
                 onChange={(e) => setDueAt(e.target.value)}
-                className="mt-1 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[13px]"
+                className="mt-1 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[13px]"
               />
             </div>
 
@@ -797,7 +797,7 @@ export function TasksView() {
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-[#4F6BFF] px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6]"
+                className="rounded-xl bg-[#126B55] px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-[#0E5644]"
               >
                 Salvar Agendamento
               </button>

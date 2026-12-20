@@ -44,7 +44,7 @@ interface KanbanViewProps {
   onOpenConversation: (conversationId: string) => void;
 }
 
-const STAGE_COLORS = ['#4F6BFF', '#0EA5E9', '#16A34A', '#F59E0B', '#8B5CF6', '#DC2626'];
+const STAGE_COLORS = ['#126B55', '#0EA5E9', '#16A34A', '#F59E0B', '#8B5CF6', '#DC2626'];
 
 function formatBRL(cents: number): string {
   return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -67,13 +67,13 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
   const [newDealStageId, setNewDealStageId] = useState('');
 
   const [newStageName, setNewStageName] = useState('');
-  const [newStageColor, setNewStageColor] = useState('#4F6BFF');
+  const [newStageColor, setNewStageColor] = useState('#126B55');
   const [newStageCriteria, setNewStageCriteria] = useState('');
   const [showStageForm, setShowStageForm] = useState(false);
 
   const [editingStageId, setEditingStageId] = useState<string | null>(null);
   const [editStageName, setEditStageName] = useState('');
-  const [editStageColor, setEditStageColor] = useState('#4F6BFF');
+  const [editStageColor, setEditStageColor] = useState('#126B55');
   const [editStageCriteria, setEditStageCriteria] = useState('');
 
   async function loadKanban() {
@@ -190,14 +190,14 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
           </h1>
           <p className="mt-0.5 text-[13px] text-[#6B7280]">
             Arraste e solte os cards entre as etapas • Total no funil:{' '}
-            <strong className="text-[#4F6BFF] tabular-nums">{formatBRL(totalPipelineCents)}</strong>
+            <strong className="text-[#126B55] tabular-nums">{formatBRL(totalPipelineCents)}</strong>
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setShowStageForm((v) => !v)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3.5 text-[12.5px] font-semibold text-[#374151] hover:border-[#4F6BFF]/40 hover:bg-[#EEF2FF] hover:text-[#4F6BFF]"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3.5 text-[12.5px] font-semibold text-[#374151] hover:border-[#126B55]/40 hover:bg-[#E9F3F0] hover:text-[#126B55]"
         >
           <Plus className="h-4 w-4" /> Nova Etapa
         </button>
@@ -207,7 +207,7 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
       {showStageForm && (
         <form
           onSubmit={(e) => void handleCreateStage(e)}
-          className="space-y-2.5 rounded-2xl border border-[#C7D2FE] bg-[#EEF2FF]/60 p-3.5"
+          className="space-y-2.5 rounded-2xl border border-[#B8D6CB] bg-[#E9F3F0]/60 p-3.5"
         >
           <div className="flex flex-wrap items-center gap-2.5">
             <input
@@ -232,7 +232,7 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
             </div>
             <button
               type="submit"
-              className="h-9 rounded-xl bg-[#4F6BFF] px-4 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6]"
+              className="h-9 rounded-xl bg-[#126B55] px-4 text-[12.5px] font-semibold text-white hover:bg-[#0E5644]"
             >
               Criar Etapa
             </button>
@@ -250,14 +250,14 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
       {/* Formulário Novo Card */}
       <form
         onSubmit={(e) => void handleCreateDeal(e)}
-        className="grid grid-cols-1 gap-2.5 rounded-2xl border border-[#ECEEF2] bg-white p-3.5 sm:grid-cols-12"
+        className="grid grid-cols-1 gap-2.5 rounded-2xl border border-[#DCE5E2] bg-white p-3.5 sm:grid-cols-12"
       >
         <input
           type="text"
           value={newDealTitle}
           onChange={(e) => setNewDealTitle(e.target.value)}
           placeholder="Título do negócio / lead (ex.: Plano Anual Burger da Praça)"
-          className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px] sm:col-span-5"
+          className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px] sm:col-span-5"
         />
         <div className="relative sm:col-span-2">
           <DollarSign className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
@@ -266,13 +266,13 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
             value={newDealValue}
             onChange={(e) => setNewDealValue(e.target.value)}
             placeholder="Valor (R$)"
-            className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] pr-3 pl-7 text-[12.5px]"
+            className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] pr-3 pl-7 text-[12.5px]"
           />
         </div>
         <select
           value={newDealStageId}
           onChange={(e) => setNewDealStageId(e.target.value)}
-          className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px] sm:col-span-3"
+          className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px] sm:col-span-3"
         >
           {stages.map((st) => (
             <option key={st.id} value={st.id}>
@@ -282,7 +282,7 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
         </select>
         <button
           type="submit"
-          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#4F6BFF] px-4 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6] sm:col-span-2"
+          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#126B55] px-4 text-[12.5px] font-semibold text-white hover:bg-[#0E5644] sm:col-span-2"
         >
           <Plus className="h-4 w-4" /> Novo Card
         </button>
@@ -290,8 +290,8 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
 
       {/* Board Kanban */}
       {loading ? (
-        <div className="flex flex-1 items-center justify-center rounded-2xl border border-[#ECEEF2] bg-white p-10 text-[13px] text-[#6B7280]">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#4F6BFF]" /> Carregando Kanban...
+        <div className="flex flex-1 items-center justify-center rounded-2xl border border-[#DCE5E2] bg-white p-10 text-[13px] text-[#6B7280]">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#126B55]" /> Carregando Kanban...
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
@@ -310,7 +310,7 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
                     setDragDealId(null);
                   }
                 }}
-                className="flex h-full min-h-[420px] w-[290px] shrink-0 flex-col rounded-2xl border border-[#ECEEF2] bg-[#F4F5F7] p-3"
+                className="flex h-full min-h-[420px] w-[290px] shrink-0 flex-col rounded-2xl border border-[#DCE5E2] bg-[#EFF3F1] p-3"
               >
                 {/* Cabeçalho da Coluna com Editar / Remover Etapa */}
                 {isEditing ? (
@@ -347,7 +347,7 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
                         <button
                           type="button"
                           onClick={() => void handleSaveStageEdit(stage.id)}
-                          className="rounded-lg bg-[#4F6BFF] p-1 text-white"
+                          className="rounded-lg bg-[#126B55] p-1 text-white"
                           title="Salvar"
                         >
                           <Check className="h-3.5 w-3.5" />
@@ -374,7 +374,7 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
                         {stage.name}
                       </span>
                       {stage.ai_criteria && (
-                        <span title={`Critério IA: ${stage.ai_criteria}`} className="text-[#4F6BFF]">
+                        <span title={`Critério IA: ${stage.ai_criteria}`} className="text-[#126B55]">
                           <Bot className="h-3.5 w-3.5" />
                         </span>
                       )}
@@ -397,7 +397,7 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
                             setEditStageCriteria(stage.ai_criteria ?? '');
                           }}
                           title="Editar / Renomear etapa"
-                          className="rounded p-1 text-[#6B7280] hover:bg-white hover:text-[#4F6BFF]"
+                          className="rounded p-1 text-[#6B7280] hover:bg-white hover:text-[#126B55]"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
@@ -428,7 +428,7 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
                           key={deal.id}
                           draggable
                           onDragStart={() => setDragDealId(deal.id)}
-                          className="cursor-grab rounded-xl border border-[#ECEEF2] bg-white p-3.5 shadow-2xs transition-all hover:border-[#4F6BFF]/40 hover:shadow-xs active:cursor-grabbing"
+                          className="cursor-grab rounded-xl border border-[#DCE5E2] bg-white p-3.5 shadow-2xs transition-all hover:border-[#126B55]/40 hover:shadow-xs active:cursor-grabbing"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="text-[13.5px] font-bold text-[#111827]">
@@ -452,7 +452,7 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
                           )}
 
                           <div className="mt-3 flex items-center justify-between">
-                            <span className="rounded-lg bg-[#EEF2FF] px-2 py-0.5 text-[11.5px] font-bold text-[#4F6BFF] tabular-nums">
+                            <span className="rounded-lg bg-[#E9F3F0] px-2 py-0.5 text-[11.5px] font-bold text-[#126B55] tabular-nums">
                               {formatBRL(deal.value_cents)}
                             </span>
 
@@ -471,7 +471,7 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
                                   type="button"
                                   onClick={() => onOpenConversation(deal.conversation_id!)}
                                   title="Abrir conversa deste contato"
-                                  className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] bg-[#F8F9FB] px-2 py-1 text-[11px] font-semibold text-[#4F6BFF] hover:bg-[#EEF2FF]"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] bg-[#F6F8F7] px-2 py-1 text-[11px] font-semibold text-[#126B55] hover:bg-[#E9F3F0]"
                                 >
                                   <MessageSquare className="h-3.5 w-3.5" />
                                   <span>Chat</span>
@@ -491,8 +491,8 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
       )}
 
       {!loading && stages.length === 0 && (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#ECEEF2] bg-white p-8 text-[13px] text-[#6B7280]">
-          <Kanban className="h-4 w-4 text-[#4F6BFF]" />
+        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#DCE5E2] bg-white p-8 text-[13px] text-[#6B7280]">
+          <Kanban className="h-4 w-4 text-[#126B55]" />
           Nenhuma etapa cadastrada.
         </div>
       )}

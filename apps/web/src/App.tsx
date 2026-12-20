@@ -213,7 +213,7 @@ export function App() {
   };
 
   return (
-    <div className="flex h-dvh w-screen overflow-hidden bg-[#F4F5F7]">
+    <div className="flex h-dvh w-screen overflow-hidden bg-[#EFF3F1]">
       <Sidebar
         activeModule={activeModule}
         onSelectModule={navigateTo}
@@ -241,7 +241,7 @@ export function App() {
 
         {/* Container arredondado direito (modelo Dokploy) */}
         <main
-          className={`min-h-0 flex-1 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] shadow-[0_1px_3px_rgba(17,24,39,0.03)] ${
+          className={`min-h-0 flex-1 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#F6F8F7] shadow-[0_1px_3px_rgba(17,24,39,0.03)] ${
             activeModule === 'inbox'
               ? 'flex flex-col p-0'
               : activeModule === 'kanban'
@@ -263,9 +263,9 @@ export function App() {
                 navigateTo(toast.target);
                 setToasts((prev) => prev.filter((t) => t.id !== toast.id));
               }}
-              className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#C7D2FE] bg-white p-4 shadow-[0_14px_32px_-8px_rgba(79,107,255,0.28)] transition-transform hover:-translate-y-0.5"
+              className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#B8D6CB] bg-white p-4 shadow-[0_14px_32px_-8px_rgba(18,107,85,0.28)] transition-transform hover:-translate-y-0.5"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4F6BFF]">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E9F3F0] text-[#126B55]">
                 <Bell className="h-4 w-4" />
               </span>
               <div className="min-w-0 flex-1">

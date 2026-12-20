@@ -273,7 +273,7 @@ export function AgentsStudioView() {
         <button
           type="button"
           onClick={handleCreateAgent}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#4F6BFF] px-4 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#3E58E6]"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#126B55] px-4 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#0E5644]"
         >
           <Plus className="h-4 w-4" />
           Novo Agente
@@ -288,8 +288,8 @@ export function AgentsStudioView() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center rounded-2xl border border-[#ECEEF2] bg-white p-12 text-[13px] text-[#6B7280]">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#4F6BFF]" />
+        <div className="flex items-center justify-center rounded-2xl border border-[#DCE5E2] bg-white p-12 text-[13px] text-[#6B7280]">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#126B55]" />
           Carregando agentes, tools e providers...
         </div>
       ) : (
@@ -297,7 +297,7 @@ export function AgentsStudioView() {
           {/* Lista de Agentes (4 cols) */}
           <div className="space-y-2.5 lg:col-span-4">
             {agents.length === 0 ? (
-              <div className="rounded-2xl border border-[#ECEEF2] bg-white p-6 text-center text-[13px] text-[#6B7280]">
+              <div className="rounded-2xl border border-[#DCE5E2] bg-white p-6 text-center text-[13px] text-[#6B7280]">
                 Nenhum agente cadastrado. Clique em <strong>Novo Agente</strong>.
               </div>
             ) : (
@@ -310,17 +310,17 @@ export function AgentsStudioView() {
                     onClick={() => setSelectedId(ag.id)}
                     className={`flex w-full flex-col gap-1.5 rounded-2xl border p-4 text-left transition-all ${
                       isSelected
-                        ? 'border-[#4F6BFF] bg-[#EEF2FF]/60 shadow-xs'
-                        : 'border-[#ECEEF2] bg-white hover:border-[#D1D5DB]'
+                        ? 'border-[#126B55] bg-[#E9F3F0]/60 shadow-xs'
+                        : 'border-[#DCE5E2] bg-white hover:border-[#D1D5DB]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-2 text-[14px] font-bold text-[#111827]">
-                        <Bot className="h-4 w-4 text-[#4F6BFF]" />
+                        <Bot className="h-4 w-4 text-[#126B55]" />
                         {ag.name}
                       </span>
                       {ag.is_default && (
-                        <span className="rounded-full bg-[#4F6BFF] px-2 py-0.5 text-[10px] font-semibold text-white">
+                        <span className="rounded-full bg-[#126B55] px-2 py-0.5 text-[10px] font-semibold text-white">
                           Padrão
                         </span>
                       )}
@@ -344,7 +344,7 @@ export function AgentsStudioView() {
 
           {/* Editor do Agente (8 cols) */}
           {activeAgent && (
-            <div className="space-y-4 rounded-2xl border border-[#ECEEF2] bg-white p-6 lg:col-span-8">
+            <div className="space-y-4 rounded-2xl border border-[#DCE5E2] bg-white p-6 lg:col-span-8">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-[12px] font-semibold text-[#374151]">
@@ -356,7 +356,7 @@ export function AgentsStudioView() {
                     value={activeAgent.name}
                     onChange={(e) => updateActive({ name: e.target.value })}
                     placeholder="Ex.: Agente Comercial"
-                    className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3.5 text-[13px] text-[#111827] focus:border-[#4F6BFF] focus:bg-white focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3.5 text-[13px] text-[#111827] focus:border-[#126B55] focus:bg-white focus:outline-none"
                   />
                 </div>
 
@@ -369,7 +369,7 @@ export function AgentsStudioView() {
                     value={activeAgent.description}
                     onChange={(e) => updateActive({ description: e.target.value })}
                     placeholder="Ex.: Atendimento comercial e orçamentos"
-                    className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3.5 text-[13px] text-[#111827] focus:border-[#4F6BFF] focus:bg-white focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3.5 text-[13px] text-[#111827] focus:border-[#126B55] focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
@@ -388,7 +388,7 @@ export function AgentsStudioView() {
                         ...(prov ? { model_name: prov.default_model } : {}),
                       });
                     }}
-                    className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[13px] text-[#111827] focus:border-[#4F6BFF] focus:bg-white focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[13px] text-[#111827] focus:border-[#126B55] focus:bg-white focus:outline-none"
                   >
                     <option value="">Usar padrão ativo</option>
                     {providers.map((p) => (
@@ -407,7 +407,7 @@ export function AgentsStudioView() {
                     type="text"
                     value={activeAgent.model_name}
                     onChange={(e) => updateActive({ model_name: e.target.value })}
-                    className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3.5 text-[13px] text-[#111827] focus:border-[#4F6BFF] focus:bg-white focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3.5 text-[13px] text-[#111827] focus:border-[#126B55] focus:bg-white focus:outline-none"
                   />
                 </div>
 
@@ -418,7 +418,7 @@ export function AgentsStudioView() {
                   <select
                     value={activeAgent.fallback_queue_id ?? ''}
                     onChange={(e) => updateActive({ fallback_queue_id: e.target.value || null })}
-                    className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[13px] text-[#111827] focus:border-[#4F6BFF] focus:bg-white focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[13px] text-[#111827] focus:border-[#126B55] focus:bg-white focus:outline-none"
                   >
                     <option value="">Sem fila padrão</option>
                     {queues.map((q) => (
@@ -442,7 +442,7 @@ export function AgentsStudioView() {
                     step="0.1"
                     value={activeAgent.temperature}
                     onChange={(e) => updateActive({ temperature: Number(e.target.value) })}
-                    className="mt-3 w-full accent-[#4F6BFF]"
+                    className="mt-3 w-full accent-[#126B55]"
                   />
                 </div>
 
@@ -456,7 +456,7 @@ export function AgentsStudioView() {
                     max={20}
                     value={activeAgent.max_steps}
                     onChange={(e) => updateActive({ max_steps: Number(e.target.value) })}
-                    className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3.5 text-[13px] text-[#111827] focus:border-[#4F6BFF] focus:bg-white focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3.5 text-[13px] text-[#111827] focus:border-[#126B55] focus:bg-white focus:outline-none"
                   />
                 </div>
 
@@ -466,7 +466,7 @@ export function AgentsStudioView() {
                       type="checkbox"
                       checked={activeAgent.is_active}
                       onChange={(e) => updateActive({ is_active: e.target.checked })}
-                      className="h-4 w-4 rounded accent-[#4F6BFF]"
+                      className="h-4 w-4 rounded accent-[#126B55]"
                     />
                     Ativo
                   </label>
@@ -476,7 +476,7 @@ export function AgentsStudioView() {
                       type="checkbox"
                       checked={activeAgent.is_default}
                       onChange={(e) => updateActive({ is_default: e.target.checked })}
-                      className="h-4 w-4 rounded accent-[#4F6BFF]"
+                      className="h-4 w-4 rounded accent-[#126B55]"
                     />
                     Padrão
                   </label>
@@ -493,14 +493,14 @@ export function AgentsStudioView() {
                   value={activeAgent.system_prompt}
                   onChange={(e) => updateActive({ system_prompt: e.target.value })}
                   placeholder="Descreva quem é o agente, o tom de voz e como ele deve conduzir o atendimento..."
-                  className="mt-1.5 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] p-3 text-[13px] text-[#111827] focus:border-[#4F6BFF] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] p-3 text-[13px] text-[#111827] focus:border-[#126B55] focus:bg-white focus:outline-none"
                 />
               </div>
 
-              <div className="space-y-3 rounded-xl border border-[#E0E7FF] bg-[#EEF2FF]/60 p-4">
+              <div className="space-y-3 rounded-xl border border-[#D6EAE3] bg-[#E9F3F0]/60 p-4">
                 <div>
-                  <label className="flex items-center gap-1.5 text-[12px] font-bold text-[#2E44C4]">
-                    <ShieldAlert className="h-4 w-4 text-[#4F6BFF]" />
+                  <label className="flex items-center gap-1.5 text-[12px] font-bold text-[#0B4335]">
+                    <ShieldAlert className="h-4 w-4 text-[#126B55]" />
                     Guardrails &amp; Critérios de Pausa (pause_and_open_case) <span className="text-[#DC2626]">*</span>
                   </label>
                   <textarea
@@ -509,18 +509,18 @@ export function AgentsStudioView() {
                     value={activeAgent.pause_criteria}
                     onChange={(e) => updateActive({ pause_criteria: e.target.value })}
                     placeholder="Defina o que a IA NÃO pode fazer/prometer e quando deve pausar e abrir caso para um humano..."
-                    className="mt-2 w-full rounded-xl border border-[#C7D2FE] bg-white p-3 text-[12.5px] text-[#111827] focus:border-[#4F6BFF] focus:outline-none"
+                    className="mt-2 w-full rounded-xl border border-[#B8D6CB] bg-white p-3 text-[12.5px] text-[#111827] focus:border-[#126B55] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11.5px] font-semibold text-[#2E44C4]">
+                  <label className="block text-[11.5px] font-semibold text-[#0B4335]">
                     Mensagem de transição ao pausar (enviada ao cliente)
                   </label>
                   <input
                     type="text"
                     value={activeAgent.pause_transition_message}
                     onChange={(e) => updateActive({ pause_transition_message: e.target.value })}
-                    className="mt-1 h-9 w-full rounded-xl border border-[#C7D2FE] bg-white px-3 text-[12.5px] text-[#111827] focus:border-[#4F6BFF] focus:outline-none"
+                    className="mt-1 h-9 w-full rounded-xl border border-[#B8D6CB] bg-white px-3 text-[12.5px] text-[#111827] focus:border-[#126B55] focus:outline-none"
                   />
                 </div>
               </div>
@@ -530,7 +530,7 @@ export function AgentsStudioView() {
                 <div>
                   <div className="mb-2 flex items-center justify-between text-[12px] font-bold text-[#374151]">
                     <span className="inline-flex items-center gap-1.5">
-                      <Wrench className="h-3.5 w-3.5 text-[#4F6BFF]" />
+                      <Wrench className="h-3.5 w-3.5 text-[#126B55]" />
                       Tools Disponíveis para Adicionar
                     </span>
                     <span className="text-[11px] font-medium text-[#6B7280]">
@@ -546,8 +546,8 @@ export function AgentsStudioView() {
                           key={t.id}
                           className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 transition-colors ${
                             active
-                              ? 'border-[#4F6BFF]/40 bg-[#EEF2FF]/70'
-                              : 'border-[#E5E7EB] bg-[#F8F9FB] hover:border-[#C7D2FE]'
+                              ? 'border-[#126B55]/40 bg-[#E9F3F0]/70'
+                              : 'border-[#E5E7EB] bg-[#F6F8F7] hover:border-[#B8D6CB]'
                           } ${isLocked ? 'cursor-default' : ''}`}
                         >
                           <input
@@ -555,14 +555,14 @@ export function AgentsStudioView() {
                             checked={active}
                             disabled={isLocked}
                             onChange={() => toggleTool(t.id, t.name)}
-                            className="mt-0.5 h-4 w-4 rounded accent-[#4F6BFF]"
+                            className="mt-0.5 h-4 w-4 rounded accent-[#126B55]"
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-1">
                               <span className="truncate font-mono text-[12px] font-bold text-[#111827]">
                                 {t.name}
                               </span>
-                              <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#4F6BFF]">
+                              <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#126B55]">
                                 {isLocked ? 'obrigatória' : t.tool_type}
                               </span>
                             </div>
@@ -578,7 +578,7 @@ export function AgentsStudioView() {
 
                 <div>
                   <div className="mb-2 flex items-center gap-1.5 text-[12px] font-bold text-[#374151]">
-                    <Database className="h-3.5 w-3.5 text-[#4F6BFF]" />
+                    <Database className="h-3.5 w-3.5 text-[#126B55]" />
                     Coleções RAG (pgvector)
                   </div>
                   {collections.length === 0 ? (
@@ -597,7 +597,7 @@ export function AgentsStudioView() {
                             className={`rounded-lg px-2.5 py-1.5 text-[11.5px] font-semibold transition-colors ${
                               active
                                 ? 'bg-[#111827] text-white'
-                                : 'border border-[#E5E7EB] bg-[#F8F9FB] text-[#4B5563] hover:bg-[#EEF2FF]'
+                                : 'border border-[#E5E7EB] bg-[#F6F8F7] text-[#4B5563] hover:bg-[#E9F3F0]'
                             }`}
                           >
                             {col.name}
@@ -619,7 +619,7 @@ export function AgentsStudioView() {
                   type="button"
                   disabled={saving}
                   onClick={() => void handleSave()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F6BFF] px-5 py-2.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#3E58E6] disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#126B55] px-5 py-2.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#0E5644] disabled:opacity-60"
                 >
                   {saving ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

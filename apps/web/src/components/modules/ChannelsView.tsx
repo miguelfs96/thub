@@ -144,11 +144,11 @@ export function ChannelsView() {
           onClick={() => void handleSelectMode('waha')}
           className={`flex items-start gap-3.5 rounded-2xl border p-5 text-left transition-all ${
             mode === 'waha'
-              ? 'border-[#4F6BFF] bg-[#EEF2FF]/60 shadow-xs'
-              : 'border-[#ECEEF2] bg-white hover:border-[#D1D5DB]'
+              ? 'border-[#126B55] bg-[#E9F3F0]/60 shadow-xs'
+              : 'border-[#DCE5E2] bg-white hover:border-[#D1D5DB]'
           }`}
         >
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#4F6BFF] text-white">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#126B55] text-white">
             <QrCode className="h-5 w-5" />
           </div>
           <div className="flex-1">
@@ -157,7 +157,7 @@ export function ChannelsView() {
                 WAHA (Conexão via QR Code)
               </span>
               {mode === 'waha' && (
-                <span className="rounded-full bg-[#4F6BFF] px-2.5 py-0.5 text-[10.5px] font-semibold text-white">
+                <span className="rounded-full bg-[#126B55] px-2.5 py-0.5 text-[10.5px] font-semibold text-white">
                   Ativo
                 </span>
               )}
@@ -173,8 +173,8 @@ export function ChannelsView() {
           onClick={() => void handleSelectMode('meta_cloud')}
           className={`flex items-start gap-3.5 rounded-2xl border p-5 text-left transition-all ${
             mode === 'meta_cloud'
-              ? 'border-[#4F6BFF] bg-[#EEF2FF]/60 shadow-xs'
-              : 'border-[#ECEEF2] bg-white hover:border-[#D1D5DB]'
+              ? 'border-[#126B55] bg-[#E9F3F0]/60 shadow-xs'
+              : 'border-[#DCE5E2] bg-white hover:border-[#D1D5DB]'
           }`}
         >
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#111827] text-white">
@@ -186,7 +186,7 @@ export function ChannelsView() {
                 WhatsApp Cloud API (Oficial Meta)
               </span>
               {mode === 'meta_cloud' && (
-                <span className="rounded-full bg-[#4F6BFF] px-2.5 py-0.5 text-[10.5px] font-semibold text-white">
+                <span className="rounded-full bg-[#126B55] px-2.5 py-0.5 text-[10.5px] font-semibold text-white">
                   Ativo
                 </span>
               )}
@@ -207,8 +207,8 @@ export function ChannelsView() {
 
       {/* Painel WAHA QR Code */}
       {mode === 'waha' ? (
-        <div className="grid grid-cols-1 gap-5 rounded-2xl border border-[#ECEEF2] bg-white p-6 lg:grid-cols-12">
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBD5E1] bg-[#F8F9FB] p-6 lg:col-span-5">
+        <div className="grid grid-cols-1 gap-5 rounded-2xl border border-[#DCE5E2] bg-white p-6 lg:grid-cols-12">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBD5E1] bg-[#F6F8F7] p-6 lg:col-span-5">
             {wahaStatus === 'WORKING' ? (
               <div className="text-center">
                 <CheckCircle2 className="mx-auto h-14 w-14 text-[#16A34A]" />
@@ -216,7 +216,7 @@ export function ChannelsView() {
                   WhatsApp Conectado!
                 </div>
                 {connectedPhone && (
-                  <div className="mt-1 text-[12.5px] font-semibold text-[#4F6BFF]">
+                  <div className="mt-1 text-[12.5px] font-semibold text-[#126B55]">
                     {connectedPhone}
                   </div>
                 )}
@@ -239,7 +239,7 @@ export function ChannelsView() {
               <div className="flex flex-col items-center py-8 text-center">
                 {wahaStatus === 'STARTING' || loading ? (
                   <>
-                    <Loader2 className="h-10 w-10 animate-spin text-[#4F6BFF]" />
+                    <Loader2 className="h-10 w-10 animate-spin text-[#126B55]" />
                     <span className="mt-3 text-[13px] font-semibold text-[#111827]">
                       Iniciando sessão WAHA e gerando QR Code...
                     </span>
@@ -263,7 +263,7 @@ export function ChannelsView() {
                 type="button"
                 disabled={loading}
                 onClick={() => void handleStartWaha()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F6BFF] px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6] disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#126B55] px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-[#0E5644] disabled:opacity-60"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
                 {wahaStatus === 'WORKING' ? 'Atualizar Status' : 'Gerar / Atualizar QR'}
@@ -294,7 +294,7 @@ export function ChannelsView() {
                     ? 'bg-[#DCFCE7] text-[#15803D]'
                     : wahaStatus === 'OFFLINE' || wahaStatus === 'FAILED'
                       ? 'bg-[#FEE2E2] text-[#DC2626]'
-                      : 'bg-[#EEF2FF] text-[#4F6BFF]'
+                      : 'bg-[#E9F3F0] text-[#126B55]'
                 }`}
               >
                 Status: {wahaStatus}
@@ -318,9 +318,9 @@ export function ChannelsView() {
         </div>
       ) : (
         /* Painel WhatsApp Oficial Meta Cloud API */
-        <div className="rounded-2xl border border-[#ECEEF2] bg-white p-6">
+        <div className="rounded-2xl border border-[#DCE5E2] bg-white p-6">
           <div className="flex items-center gap-2 text-[16px] font-bold text-[#111827]">
-            <ShieldCheck className="h-5 w-5 text-[#4F6BFF]" />
+            <ShieldCheck className="h-5 w-5 text-[#126B55]" />
             Credenciais WhatsApp Cloud API (Oficial Meta)
           </div>
 
@@ -334,7 +334,7 @@ export function ChannelsView() {
                 value={phoneNumberId}
                 onChange={(e) => setPhoneNumberId(e.target.value)}
                 placeholder="Ex.: 109876543210123"
-                className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3.5 text-[13px]"
+                className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3.5 text-[13px]"
               />
             </div>
 
@@ -346,7 +346,7 @@ export function ChannelsView() {
                 type="text"
                 value={verifyToken}
                 onChange={(e) => setVerifyToken(e.target.value)}
-                className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3.5 text-[13px]"
+                className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3.5 text-[13px]"
               />
             </div>
 
@@ -359,7 +359,7 @@ export function ChannelsView() {
                 value={accessToken}
                 onChange={(e) => setAccessToken(e.target.value)}
                 placeholder="EAAG..."
-                className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3.5 text-[13px]"
+                className="mt-1.5 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3.5 text-[13px]"
               />
             </div>
           </div>
@@ -374,7 +374,7 @@ export function ChannelsView() {
                 setMetaSaved(true);
                 setTimeout(() => setMetaSaved(false), 2000);
               }}
-              className="rounded-xl bg-[#4F6BFF] px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6]"
+              className="rounded-xl bg-[#126B55] px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-[#0E5644]"
             >
               {metaSaved ? 'Configuração Salva!' : 'Salvar Credenciais Oficiais'}
             </button>

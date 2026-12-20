@@ -195,7 +195,7 @@ export function ToolsView() {
       {/* Formulário de Cadastro */}
       <form
         onSubmit={(e) => void handleAdd(e)}
-        className="space-y-3 rounded-2xl border border-[#ECEEF2] bg-white p-4"
+        className="space-y-3 rounded-2xl border border-[#DCE5E2] bg-white p-4"
       >
         <div className="flex items-center gap-2">
           <button
@@ -203,8 +203,8 @@ export function ToolsView() {
             onClick={() => setCreateMode('prompt_action')}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[12px] font-semibold transition-colors ${
               createMode === 'prompt_action'
-                ? 'bg-[#4F6BFF] text-white'
-                : 'bg-[#F4F5F7] text-[#4B5563] hover:text-[#111827]'
+                ? 'bg-[#126B55] text-white'
+                : 'bg-[#EFF3F1] text-[#4B5563] hover:text-[#111827]'
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" /> Tool por Prompt (Kanban / CRM)
@@ -214,8 +214,8 @@ export function ToolsView() {
             onClick={() => setCreateMode('http_webhook')}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[12px] font-semibold transition-colors ${
               createMode === 'http_webhook'
-                ? 'bg-[#4F6BFF] text-white'
-                : 'bg-[#F4F5F7] text-[#4B5563] hover:text-[#111827]'
+                ? 'bg-[#126B55] text-white'
+                : 'bg-[#EFF3F1] text-[#4B5563] hover:text-[#111827]'
             }`}
           >
             <Wrench className="h-3.5 w-3.5" /> Webhook HTTP Externo
@@ -230,7 +230,7 @@ export function ToolsView() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Slug (ex.: mover_para_proposta)"
-                className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 font-mono text-[12.5px] sm:col-span-3"
+                className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 font-mono text-[12.5px] sm:col-span-3"
               />
               <select
                 value={actionType}
@@ -243,7 +243,7 @@ export function ToolsView() {
                       | 'close_conversation'
                   )
                 }
-                className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px] sm:col-span-3"
+                className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px] sm:col-span-3"
               >
                 <option value="move_kanban_stage">Mover Etapa no Kanban</option>
                 <option value="add_tag">Adicionar Tag no Contato</option>
@@ -255,12 +255,12 @@ export function ToolsView() {
                 value={targetValue}
                 onChange={(e) => setTargetValue(e.target.value)}
                 placeholder="Etapa / Tag / Fila alvo (ex.: Proposta Enviada)"
-                className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px] sm:col-span-4"
+                className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px] sm:col-span-4"
               />
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#4F6BFF] px-4 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6] disabled:opacity-60 sm:col-span-2"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#126B55] px-4 text-[12.5px] font-semibold text-white hover:bg-[#0E5644] disabled:opacity-60 sm:col-span-2"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 Criar Tool
@@ -272,7 +272,7 @@ export function ToolsView() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Descrição curta (ex.: Atualiza o funil Kanban quando o cliente pede orçamento)"
-              className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px]"
+              className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px]"
             />
 
             <textarea
@@ -280,7 +280,7 @@ export function ToolsView() {
               value={promptRule}
               onChange={(e) => setPromptRule(e.target.value)}
               placeholder="Regra / Prompt da Tool (ex.: Sempre que o cliente demonstrar interesse em contratar ou pedir orçamento, acione esta tool para mover o card para Proposta Enviada.)"
-              className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] p-3 text-[12.5px]"
+              className="w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] p-3 text-[12.5px]"
             />
           </>
         ) : (
@@ -291,12 +291,12 @@ export function ToolsView() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Slug (ex.: buscar_cep)"
-                className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 font-mono text-[12.5px] sm:col-span-3"
+                className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 font-mono text-[12.5px] sm:col-span-3"
               />
               <select
                 value={method}
                 onChange={(e) => setMethod(e.target.value as 'GET' | 'POST' | 'PUT' | 'PATCH')}
-                className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px] sm:col-span-2"
+                className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px] sm:col-span-2"
               >
                 <option value="POST">POST</option>
                 <option value="GET">GET</option>
@@ -308,12 +308,12 @@ export function ToolsView() {
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://api.seuservico.com/endpoint"
-                className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px] sm:col-span-5"
+                className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px] sm:col-span-5"
               />
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#4F6BFF] px-4 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6] disabled:opacity-60 sm:col-span-2"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#126B55] px-4 text-[12.5px] font-semibold text-white hover:bg-[#0E5644] disabled:opacity-60 sm:col-span-2"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 Cadastrar
@@ -325,7 +325,7 @@ export function ToolsView() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Descrição para a IA saber quando usar esta tool"
-              className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px]"
+              className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px]"
             />
           </>
         )}
@@ -334,10 +334,10 @@ export function ToolsView() {
       </form>
 
       {/* Lista em Tabela */}
-      <div className="overflow-hidden rounded-2xl border border-[#ECEEF2] bg-white">
+      <div className="overflow-hidden rounded-2xl border border-[#DCE5E2] bg-white">
         <table className="w-full border-collapse text-left text-[13px]">
           <thead>
-            <tr className="border-b border-[#F1F3F6] bg-[#F8F9FB] text-[12px] font-semibold text-[#6B7280]">
+            <tr className="border-b border-[#F1F3F6] bg-[#F6F8F7] text-[12px] font-semibold text-[#6B7280]">
               <th className="px-5 py-3">Tool (Slug)</th>
               <th className="px-4 py-3">Tipo</th>
               <th className="px-4 py-3">Descrição &amp; Regra / Endpoint</th>
@@ -370,9 +370,9 @@ export function ToolsView() {
                     <td className="px-5 py-3.5 align-top">
                       <span className="inline-flex items-center gap-2 font-mono text-[12.5px] font-bold text-[#111827]">
                         {isPrompt ? (
-                          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#4F6BFF]" />
+                          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#126B55]" />
                         ) : (
-                          <Wrench className="h-3.5 w-3.5 shrink-0 text-[#4F6BFF]" />
+                          <Wrench className="h-3.5 w-3.5 shrink-0 text-[#126B55]" />
                         )}
                         {t.name}
                       </span>
@@ -382,7 +382,7 @@ export function ToolsView() {
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold uppercase ${
                           isBuiltin
-                            ? 'bg-[#EEF2FF] text-[#4F6BFF]'
+                            ? 'bg-[#E9F3F0] text-[#126B55]'
                             : isPrompt
                               ? 'bg-[#FEF3C7] text-[#B45309]'
                               : 'bg-[#DCFCE7] text-[#15803D]'
@@ -397,14 +397,14 @@ export function ToolsView() {
                       <div className="text-[12.5px] text-[#374151]">{t.description}</div>
                       {t.config_json?.url && (
                         <div className="mt-1 font-mono text-[11px] text-[#6B7280]">
-                          <span className="font-bold text-[#4F6BFF]">
+                          <span className="font-bold text-[#126B55]">
                             {t.config_json.method ?? 'POST'}
                           </span>{' '}
                           {t.config_json.url}
                         </div>
                       )}
                       {t.config_json?.prompt_rule && (
-                        <div className="mt-1 rounded-lg bg-[#F8F9FB] px-2.5 py-1.5 text-[11.5px] text-[#4B5563]">
+                        <div className="mt-1 rounded-lg bg-[#F6F8F7] px-2.5 py-1.5 text-[11.5px] text-[#4B5563]">
                           <strong>Regra ({t.config_json.action_type} → {t.config_json.target_value}):</strong>{' '}
                           {t.config_json.prompt_rule}
                         </div>
@@ -437,12 +437,12 @@ export function ToolsView() {
                             type="button"
                             disabled={testingId === t.id}
                             onClick={() => void handleTest(t.id)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-[#374151] hover:border-[#4F6BFF]/40 hover:bg-[#EEF2FF] hover:text-[#4F6BFF]"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-[#374151] hover:border-[#126B55]/40 hover:bg-[#E9F3F0] hover:text-[#126B55]"
                           >
                             {testingId === t.id ? (
                               <Loader2 className="h-3 w-3 animate-spin" />
                             ) : (
-                              <Play className="h-3 w-3 text-[#4F6BFF]" />
+                              <Play className="h-3 w-3 text-[#126B55]" />
                             )}
                             Testar
                           </button>

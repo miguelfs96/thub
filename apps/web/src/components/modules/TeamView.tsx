@@ -172,12 +172,12 @@ export function TeamView() {
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-xl border border-[#ECEEF2] bg-white p-1">
+        <div className="flex items-center gap-1 rounded-xl border border-[#DCE5E2] bg-white p-1">
           <button
             type="button"
             onClick={() => setTab('queues')}
             className={`rounded-lg px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
-              tab === 'queues' ? 'bg-[#4F6BFF] text-white' : 'text-[#6B7280] hover:text-[#111827]'
+              tab === 'queues' ? 'bg-[#126B55] text-white' : 'text-[#6B7280] hover:text-[#111827]'
             }`}
           >
             Times &amp; Filas ({queues.length})
@@ -186,7 +186,7 @@ export function TeamView() {
             type="button"
             onClick={() => setTab('users')}
             className={`rounded-lg px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
-              tab === 'users' ? 'bg-[#4F6BFF] text-white' : 'text-[#6B7280] hover:text-[#111827]'
+              tab === 'users' ? 'bg-[#126B55] text-white' : 'text-[#6B7280] hover:text-[#111827]'
             }`}
           >
             Atendentes ({members.length})
@@ -201,32 +201,32 @@ export function TeamView() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center rounded-2xl border border-[#ECEEF2] bg-white p-10 text-[13px] text-[#6B7280]">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#4F6BFF]" /> Carregando equipe...
+        <div className="flex items-center justify-center rounded-2xl border border-[#DCE5E2] bg-white p-10 text-[13px] text-[#6B7280]">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#126B55]" /> Carregando equipe...
         </div>
       ) : tab === 'queues' ? (
         <div className="space-y-4">
           <form
             onSubmit={(e) => void handleCreateQueue(e)}
-            className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-[#ECEEF2] bg-white p-4"
+            className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-[#DCE5E2] bg-white p-4"
           >
             <input
               type="text"
               value={queueName}
               onChange={(e) => setQueueName(e.target.value)}
               placeholder="Nome do Time / Fila (ex.: Comercial B2B)"
-              className="h-9 flex-1 min-w-[200px] rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px]"
+              className="h-9 flex-1 min-w-[200px] rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px]"
             />
             <input
               type="text"
               value={queueDesc}
               onChange={(e) => setQueueDesc(e.target.value)}
               placeholder="Descrição do setor (opcional)"
-              className="h-9 flex-1 min-w-[200px] rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px]"
+              className="h-9 flex-1 min-w-[200px] rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px]"
             />
             <button
               type="submit"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#4F6BFF] px-4 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#126B55] px-4 text-[12.5px] font-semibold text-white hover:bg-[#0E5644]"
             >
               <Plus className="h-4 w-4" /> Criar Time / Fila
             </button>
@@ -236,12 +236,12 @@ export function TeamView() {
             {queues.map((q) => (
               <div
                 key={q.id}
-                className="flex flex-col justify-between rounded-2xl border border-[#ECEEF2] bg-white p-5"
+                className="flex flex-col justify-between rounded-2xl border border-[#DCE5E2] bg-white p-5"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4F6BFF]">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E9F3F0] text-[#126B55]">
                         <Layers className="h-4 w-4" />
                       </span>
                       <div>
@@ -271,7 +271,7 @@ export function TeamView() {
                         q.members.map((m) => (
                           <span
                             key={m.id}
-                            className="inline-flex items-center gap-1 rounded-full bg-[#EEF2FF] px-2.5 py-1 text-[11.5px] font-semibold text-[#4F6BFF]"
+                            className="inline-flex items-center gap-1 rounded-full bg-[#E9F3F0] px-2.5 py-1 text-[11.5px] font-semibold text-[#126B55]"
                           >
                             {m.name}
                             <button
@@ -292,7 +292,7 @@ export function TeamView() {
                   <select
                     value={memberPick[q.id] ?? ''}
                     onChange={(e) => setMemberPick((prev) => ({ ...prev, [q.id]: e.target.value }))}
-                    className="h-8 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-2.5 text-[12px]"
+                    className="h-8 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-2.5 text-[12px]"
                   >
                     <option value="">Selecionar atendente...</option>
                     {members.map((m) => (
@@ -304,7 +304,7 @@ export function TeamView() {
                   <button
                     type="button"
                     onClick={() => void handleAddMemberToQueue(q.id)}
-                    className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#EEF2FF] px-3 text-[12px] font-semibold text-[#4F6BFF] hover:bg-[#E0E7FF]"
+                    className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#E9F3F0] px-3 text-[12px] font-semibold text-[#126B55] hover:bg-[#D6EAE3]"
                   >
                     <UserPlus className="h-3.5 w-3.5" /> Vincular
                   </button>
@@ -317,49 +317,49 @@ export function TeamView() {
         <div className="space-y-4">
           <form
             onSubmit={(e) => void handleAddUser(e)}
-            className="grid grid-cols-1 gap-2.5 rounded-2xl border border-[#ECEEF2] bg-white p-4 sm:grid-cols-12"
+            className="grid grid-cols-1 gap-2.5 rounded-2xl border border-[#DCE5E2] bg-white p-4 sm:grid-cols-12"
           >
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Nome do atendente"
-              className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px] sm:col-span-3"
+              className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px] sm:col-span-3"
             />
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="email@empresa.com"
-              className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px] sm:col-span-3"
+              className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px] sm:col-span-3"
             />
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Senha (mín. 6 chars)"
-              className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px] sm:col-span-2"
+              className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px] sm:col-span-2"
             />
             <select
               value={role}
               onChange={(e) => setRole(e.target.value as 'ADMIN' | 'AGENT')}
-              className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px] sm:col-span-2"
+              className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px] sm:col-span-2"
             >
               <option value="AGENT">AGENT</option>
               <option value="ADMIN">ADMIN</option>
             </select>
             <button
               type="submit"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#4F6BFF] px-4 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6] sm:col-span-2"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#126B55] px-4 text-[12.5px] font-semibold text-white hover:bg-[#0E5644] sm:col-span-2"
             >
               <Plus className="h-4 w-4" /> Criar
             </button>
           </form>
 
-          <div className="overflow-hidden rounded-2xl border border-[#ECEEF2] bg-white">
+          <div className="overflow-hidden rounded-2xl border border-[#DCE5E2] bg-white">
             <table className="w-full border-collapse text-left text-[13px]">
               <thead>
-                <tr className="border-b border-[#F1F3F6] bg-[#F8F9FB] text-[12px] font-semibold text-[#6B7280]">
+                <tr className="border-b border-[#F1F3F6] bg-[#F6F8F7] text-[12px] font-semibold text-[#6B7280]">
                   <th className="px-5 py-3">Atendente</th>
                   <th className="px-5 py-3">Papel</th>
                   <th className="px-5 py-3">Status</th>
@@ -371,7 +371,7 @@ export function TeamView() {
                   <tr key={m.id} className="hover:bg-[#F9FAFB]">
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-2.5">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#EEF2FF] text-[11.5px] font-bold text-[#4F6BFF]">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E9F3F0] text-[11.5px] font-bold text-[#126B55]">
                           <Users className="h-4 w-4" />
                         </span>
                         <div>
@@ -381,7 +381,7 @@ export function TeamView() {
                       </div>
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF2FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#4F6BFF]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E9F3F0] px-2.5 py-0.5 text-[11px] font-semibold text-[#126B55]">
                         <Shield className="h-3 w-3" /> {m.role}
                       </span>
                     </td>

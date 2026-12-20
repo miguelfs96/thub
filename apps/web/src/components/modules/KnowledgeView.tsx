@@ -165,40 +165,40 @@ export function KnowledgeView() {
       {/* Criar nova coleção */}
       <form
         onSubmit={(e) => void handleCreateCollection(e)}
-        className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-[#ECEEF2] bg-white p-4"
+        className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-[#DCE5E2] bg-white p-4"
       >
         <input
           type="text"
           value={newColName}
           onChange={(e) => setNewColName(e.target.value)}
           placeholder="Nome da coleção (ex.: Políticas de Entrega)"
-          className="h-9 flex-1 min-w-[200px] rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px]"
+          className="h-9 flex-1 min-w-[200px] rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px]"
         />
         <input
           type="text"
           value={newColDesc}
           onChange={(e) => setNewColDesc(e.target.value)}
           placeholder="Descrição breve (opcional)"
-          className="h-9 flex-1 min-w-[200px] rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 text-[12.5px]"
+          className="h-9 flex-1 min-w-[200px] rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3 text-[12.5px]"
         />
         <button
           type="submit"
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#4F6BFF] px-4 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6]"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#126B55] px-4 text-[12.5px] font-semibold text-white hover:bg-[#0E5644]"
         >
           <FolderPlus className="h-4 w-4" /> Criar Coleção
         </button>
       </form>
 
       {loading ? (
-        <div className="flex items-center justify-center rounded-2xl border border-[#ECEEF2] bg-white p-10 text-[13px] text-[#6B7280]">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#4F6BFF]" /> Carregando Base RAG...
+        <div className="flex items-center justify-center rounded-2xl border border-[#DCE5E2] bg-white p-10 text-[13px] text-[#6B7280]">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#126B55]" /> Carregando Base RAG...
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Coleções (4 cols) */}
           <div className="space-y-2.5 lg:col-span-4">
             {collections.length === 0 ? (
-              <div className="rounded-2xl border border-[#ECEEF2] bg-white p-6 text-center text-[13px] text-[#6B7280]">
+              <div className="rounded-2xl border border-[#DCE5E2] bg-white p-6 text-center text-[13px] text-[#6B7280]">
                 Nenhuma coleção criada ainda.
               </div>
             ) : (
@@ -210,13 +210,13 @@ export function KnowledgeView() {
                     onClick={() => setSelectedId(c.id)}
                     className={`flex cursor-pointer items-start justify-between gap-2 rounded-2xl border p-4 transition-all ${
                       isSelected
-                        ? 'border-[#4F6BFF] bg-[#EEF2FF]/60 shadow-xs'
-                        : 'border-[#ECEEF2] bg-white hover:border-[#D1D5DB]'
+                        ? 'border-[#126B55] bg-[#E9F3F0]/60 shadow-xs'
+                        : 'border-[#DCE5E2] bg-white hover:border-[#D1D5DB]'
                     }`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <Database className="h-4 w-4 shrink-0 text-[#4F6BFF]" />
+                        <Database className="h-4 w-4 shrink-0 text-[#126B55]" />
                         <span className="truncate text-[14px] font-bold text-[#111827]">
                           {c.name}
                         </span>
@@ -252,30 +252,30 @@ export function KnowledgeView() {
               <>
                 <form
                   onSubmit={(e) => void handleIngest(e)}
-                  className="space-y-3 rounded-2xl border border-[#ECEEF2] bg-white p-5"
+                  className="space-y-3 rounded-2xl border border-[#DCE5E2] bg-white p-5"
                 >
                   <div className="flex items-center gap-2 text-[14px] font-bold text-[#111827]">
-                    <FileText className="h-4 w-4 text-[#4F6BFF]" />
-                    Adicionar documento em: <span className="text-[#4F6BFF]">{activeCollection.name}</span>
+                    <FileText className="h-4 w-4 text-[#126B55]" />
+                    Adicionar documento em: <span className="text-[#126B55]">{activeCollection.name}</span>
                   </div>
                   <input
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Título do documento ou regra"
-                    className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3.5 text-[13px]"
+                    className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] px-3.5 text-[13px]"
                   />
                   <textarea
                     rows={3}
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
                     placeholder="Cole o conteúdo oficial para consulta da IA (mínimo 10 caracteres)..."
-                    className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] p-3 text-[13px]"
+                    className="w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] p-3 text-[13px]"
                   />
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F6BFF] px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-[#3E58E6] disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#126B55] px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-[#0E5644] disabled:opacity-60"
                   >
                     <Plus className="h-4 w-4" /> Indexar na Base RAG
                   </button>
@@ -283,14 +283,14 @@ export function KnowledgeView() {
 
                 <div className="space-y-2.5">
                   {chunks.length === 0 ? (
-                    <div className="rounded-2xl border border-[#ECEEF2] bg-white p-6 text-center text-[13px] text-[#6B7280]">
+                    <div className="rounded-2xl border border-[#DCE5E2] bg-white p-6 text-center text-[13px] text-[#6B7280]">
                       Nenhum documento indexado nesta coleção ainda.
                     </div>
                   ) : (
                     chunks.map((ch) => (
                       <div
                         key={ch.id}
-                        className="flex items-start justify-between gap-3 rounded-2xl border border-[#ECEEF2] bg-white p-4"
+                        className="flex items-start justify-between gap-3 rounded-2xl border border-[#DCE5E2] bg-white p-4"
                       >
                         <div className="min-w-0">
                           <div className="text-[13.5px] font-bold text-[#111827]">
@@ -314,7 +314,7 @@ export function KnowledgeView() {
                 </div>
               </>
             ) : (
-              <div className="rounded-2xl border border-[#ECEEF2] bg-white p-8 text-center text-[13px] text-[#6B7280]">
+              <div className="rounded-2xl border border-[#DCE5E2] bg-white p-8 text-center text-[13px] text-[#6B7280]">
                 Crie ou selecione uma coleção ao lado para gerenciar os documentos.
               </div>
             )}

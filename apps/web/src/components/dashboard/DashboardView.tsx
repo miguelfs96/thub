@@ -68,13 +68,13 @@ const STATUS_BADGE: Record<ConversationStatus, { label: string; className: strin
   ai_active: { label: 'IA Ativa', className: 'bg-[#ECFDF5] text-[#047857]' },
   ai_paused_case: { label: 'Pausado (Caso)', className: 'bg-[#FEF2F2] text-[#B91C1C]' },
   waiting_human: { label: 'Aguardando', className: 'bg-[#FFFBEB] text-[#B45309]' },
-  human_assigned: { label: 'Humano', className: 'bg-[#EEF2FF] text-[#4F6BFF]' },
+  human_assigned: { label: 'Humano', className: 'bg-[#E9F3F0] text-[#126B55]' },
   closed: { label: 'Encerrada', className: 'bg-[#F3F4F6] text-[#4B5563]' },
 };
 
 const CHANNEL_INFO: Record<'whatsapp' | 'instagram' | 'messenger', { label: string; dot: string }> = {
   whatsapp: { label: 'WhatsApp', dot: 'bg-[#22C55E]' },
-  instagram: { label: 'Instagram', dot: 'bg-[#4F6BFF]' },
+  instagram: { label: 'Instagram', dot: 'bg-[#126B55]' },
   messenger: { label: 'Messenger', dot: 'bg-[#64748B]' },
 };
 
@@ -162,7 +162,7 @@ export function DashboardView({ globalSearch, realtimeTick = 0, onNavigate }: Da
 
   const statusBreakdown = useMemo(
     () => [
-      { key: 'ai_active', label: 'IA Ativa', value: summary.counts.ai_active, bar: 'bg-[#4F6BFF]' },
+      { key: 'ai_active', label: 'IA Ativa', value: summary.counts.ai_active, bar: 'bg-[#126B55]' },
       { key: 'human_assigned', label: 'Atendimento Humano', value: summary.counts.human_assigned, bar: 'bg-[#10B981]' },
       { key: 'waiting_human', label: 'Aguardando Fila', value: summary.counts.waiting_human, bar: 'bg-[#F59E0B]' },
       { key: 'ai_paused_case', label: 'Pausado (Caso)', value: summary.counts.ai_paused_case, bar: 'bg-[#EF4444]' },
@@ -221,7 +221,7 @@ export function DashboardView({ globalSearch, realtimeTick = 0, onNavigate }: Da
           <button
             type="button"
             onClick={() => onNavigate('agents')}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#4F6BFF] px-4 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#3E58E6]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#126B55] px-4 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#0E5644]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>Novo Agente</span>
@@ -259,7 +259,7 @@ export function DashboardView({ globalSearch, realtimeTick = 0, onNavigate }: Da
             >
               <div className="flex items-center justify-between">
                 <span className="text-[13px] font-medium text-[#6B7280]">IA Ativa</span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4F6BFF]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E9F3F0] text-[#126B55]">
                   <Bot className="h-4 w-4" aria-hidden="true" />
                 </span>
               </div>
@@ -290,7 +290,7 @@ export function DashboardView({ globalSearch, realtimeTick = 0, onNavigate }: Da
               </div>
               <div className="mt-2 flex items-center justify-between text-[11.5px]">
                 <span className="text-[#6B7280]">Em fila / atribuídas</span>
-                <span className="inline-flex items-center gap-0.5 font-semibold text-[#4F6BFF]">
+                <span className="inline-flex items-center gap-0.5 font-semibold text-[#126B55]">
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" /> Inbox
                 </span>
               </div>
@@ -337,7 +337,7 @@ export function DashboardView({ globalSearch, realtimeTick = 0, onNavigate }: Da
               </div>
 
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-2.5 py-1 text-[11.5px] font-semibold text-[#374151]">
-                <MessageSquare className="h-3.5 w-3.5 text-[#4F6BFF]" aria-hidden="true" />
+                <MessageSquare className="h-3.5 w-3.5 text-[#126B55]" aria-hidden="true" />
                 Dados reais
               </span>
             </div>
@@ -384,7 +384,7 @@ export function DashboardView({ globalSearch, realtimeTick = 0, onNavigate }: Da
                     onChange={(e) => setLocalSearch(e.target.value)}
                     placeholder="Buscar..."
                     aria-label="Filtrar atendimentos recentes"
-                    className="h-8 w-[160px] rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] pr-3 pl-8 text-[12px] text-[#111827] placeholder-[#9CA3AF] focus:border-[#4F6BFF] focus:bg-white focus:outline-none"
+                    className="h-8 w-[160px] rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] pr-3 pl-8 text-[12px] text-[#111827] placeholder-[#9CA3AF] focus:border-[#126B55] focus:bg-white focus:outline-none"
                   />
                 </div>
 
@@ -397,7 +397,7 @@ export function DashboardView({ globalSearch, realtimeTick = 0, onNavigate }: Da
                     aria-label="Filtrar status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value as 'ALL' | ConversationStatus)}
-                    className="h-8 cursor-pointer appearance-none rounded-xl border border-[#E5E7EB] bg-white pr-6 pl-8 text-[12px] font-semibold text-[#374151] focus:border-[#4F6BFF] focus:outline-none"
+                    className="h-8 cursor-pointer appearance-none rounded-xl border border-[#E5E7EB] bg-white pr-6 pl-8 text-[12px] font-semibold text-[#374151] focus:border-[#126B55] focus:outline-none"
                   >
                     <option value="ALL">Todos</option>
                     <option value="ai_active">IA Ativa</option>
@@ -441,7 +441,7 @@ export function DashboardView({ globalSearch, realtimeTick = 0, onNavigate }: Da
                         <button
                           type="button"
                           onClick={() => onNavigate('channels')}
-                          className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#EEF2FF] px-3.5 py-1.5 text-[12px] font-semibold text-[#4F6BFF] transition-colors hover:bg-[#E0E7FF]"
+                          className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#E9F3F0] px-3.5 py-1.5 text-[12px] font-semibold text-[#126B55] transition-colors hover:bg-[#D6EAE3]"
                         >
                           <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
                           Conectar canal
@@ -517,7 +517,7 @@ export function DashboardView({ globalSearch, realtimeTick = 0, onNavigate }: Da
               </button>
             </div>
 
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#5B7BFF] via-[#4F6BFF] to-[#2F44C8] p-5 text-white shadow-[0_12px_28px_-8px_rgba(79,107,255,0.45)]">
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1E8A6E] via-[#126B55] to-[#0B4335] p-5 text-white shadow-[0_12px_28px_-8px_rgba(18,107,85,0.45)]">
               <div className="pointer-events-none absolute -top-10 -right-10 h-36 w-36 rounded-full bg-white/10 blur-xl" />
               <div className="flex items-center justify-between text-[12px] text-white/85">
                 <span>Taxa de Conversas com IA</span>
@@ -552,7 +552,7 @@ export function DashboardView({ globalSearch, realtimeTick = 0, onNavigate }: Da
                     key={btn.label}
                     type="button"
                     onClick={() => onNavigate(btn.target)}
-                    className="flex flex-col items-center justify-center gap-1 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] py-2.5 text-[11px] font-semibold text-[#374151] transition-colors hover:border-[#4F6BFF]/40 hover:bg-[#EEF2FF] hover:text-[#4F6BFF]"
+                    className="flex flex-col items-center justify-center gap-1 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] py-2.5 text-[11px] font-semibold text-[#374151] transition-colors hover:border-[#126B55]/40 hover:bg-[#E9F3F0] hover:text-[#126B55]"
                   >
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{btn.label}</span>
@@ -569,7 +569,7 @@ export function DashboardView({ globalSearch, realtimeTick = 0, onNavigate }: Da
               <button
                 type="button"
                 onClick={() => onNavigate('inbox')}
-                className="text-[12px] font-semibold text-[#4F6BFF] hover:underline"
+                className="text-[12px] font-semibold text-[#126B55] hover:underline"
               >
                 Ver tudo
               </button>
@@ -586,7 +586,7 @@ export function DashboardView({ globalSearch, realtimeTick = 0, onNavigate }: Da
                     key={act.id}
                     type="button"
                     onClick={() => onNavigate('inbox')}
-                    className="flex w-full items-center justify-between gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-[#F8F9FB]"
+                    className="flex w-full items-center justify-between gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-[#F6F8F7]"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <div

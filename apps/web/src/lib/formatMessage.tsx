@@ -24,7 +24,7 @@ export function formatRichMessage(text: string, isDarkBubble = false): React.Rea
             className={`underline underline-offset-2 break-all ${
               isDarkBubble
                 ? 'text-white/95 hover:text-white'
-                : 'text-[#4F6BFF] hover:text-[#2E44C4]'
+                : 'text-[#126B55] hover:text-[#0B4335]'
             }`}
           >
             {part}
