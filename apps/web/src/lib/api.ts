@@ -53,6 +53,7 @@ export interface InboxConversation {
 
 export interface AuthUserInfo {
   id: string;
+  tenantId: string;
   email: string;
   name: string;
   role: 'ADMIN' | 'AGENT';
