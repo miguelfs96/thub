@@ -85,6 +85,11 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(12, 'A nova senha deve ter pelo menos 12 caracteres'),
+});
+
 const bootstrapOwnerSchema = z.object({
   name: z.string().min(2).max(120),
   email: z.email('E-mail inválido'),
@@ -142,14 +147,55 @@ async function readPlatformSettings(): Promise<{ baseDomain: string; maxTenantsP
   return { baseDomain, maxTenantsPerNode };
 }
 
+async function ensureTempOwnerSeeded(log: { info: (msg: string) => void; warn: (obj: unknown, msg: string) => void }): Promise<void> {
+  if (!process.env.CONTROL_DATABASE_URL) return;
+  const email = process.env.CONTROL_TEMP_OWNER_EMAIL?.trim().toLowerCase();
+  const password = process.env.CONTROL_TEMP_OWNER_PASSWORD;
+  if (!email || !password) return;
+  if (password.length < 8) {
+    log.warn({ email }, 'CONTROL_TEMP_OWNER_PASSWORD deve ter pelo menos 8 caracteres; seed ignorado.');
+    return;
+  }
+  try {
+    const pool = getControlPool();
+    const existing = await pool.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count FROM platform_users WHERE role = 'OWNER'`
+    );
+    if (Number(existing.rows[0]?.count ?? 0) > 0) return;
+
+    const hash = await bcrypt.hash(password, 12);
+    const { rows } = await pool.query<{ id: string; email: string }>(
+      `INSERT INTO platform_users (email, name, password_hash, role, status, must_change_password)
+       VALUES ($1, 'Administrador Temporário', $2, 'OWNER', 'active', TRUE)
+       ON CONFLICT (email) DO NOTHING
+       RETURNING id, email`,
+      [email, hash]
+    );
+    if (rows[0]) {
+      await writeAuditEvent(
+        { id: rows[0].id, email: rows[0].email, name: 'Administrador Temporário', role: 'OWNER', viaOperatorToken: false },
+        'platform.owner.temp_seeded'
+      );
+      log.info(`[control] OWNER temporário criado (${rows[0].email}) com troca obrigatória de senha no 1º login.`);
+    }
+  } catch (err) {
+    log.warn({ err }, '[control] Não foi possível verificar/criar OWNER temporário no startup (migration aplicada?).');
+  }
+}
+
 export async function controlTenantRoutes(
   app: FastifyInstance,
   options: { provisioningAdapter?: TenantProvisioningAdapter } = {}
 ) {
+  app.addHook('onReady', async () => {
+    await ensureTempOwnerSeeded(app.log);
+  });
+
   const authenticatePlatform = async (
     request: FastifyRequest,
     reply: FastifyReply,
-    allowedRoles: PlatformRole[] = ['OWNER', 'ADMIN', 'SUPPORT']
+    allowedRoles: PlatformRole[] = ['OWNER', 'ADMIN', 'SUPPORT'],
+    allowPasswordChangePending = false
   ): Promise<PlatformActor | null> => {
     const operatorToken = process.env.CONTROL_OPERATOR_TOKEN;
     const supplied = request.headers['x-control-operator-token'];
@@ -166,13 +212,23 @@ export async function controlTenantRoutes(
           reply.code(403).send({ error: 'Token operacional não é válido para o painel da plataforma.' });
           return null;
         }
-        const { rows } = await getControlPool().query<{ id: string; email: string; name: string; role: PlatformRole; status: string }>(
-          `SELECT id, email, name, role, status FROM platform_users WHERE id = $1 LIMIT 1`,
+        const { rows } = await getControlPool().query<{
+          id: string; email: string; name: string; role: PlatformRole; status: string; must_change_password: boolean;
+        }>(
+          `SELECT id, email, name, role, status, COALESCE(must_change_password, FALSE) AS must_change_password
+           FROM platform_users WHERE id = $1 LIMIT 1`,
           [payload.sub]
         );
         const user = rows[0];
         if (!user || user.status !== 'active') {
           reply.code(401).send({ error: 'Sessão de administrador inválida ou desativada.' });
+          return null;
+        }
+        if (user.must_change_password && !allowPasswordChangePending) {
+          reply.code(403).send({
+            error: 'Altere a senha temporária antes de acessar o painel.',
+            code: 'PASSWORD_CHANGE_REQUIRED',
+          });
           return null;
         }
         if (!allowedRoles.includes(user.role)) {
@@ -224,9 +280,10 @@ export async function controlTenantRoutes(
     if (!parsed.success) return reply.code(400).send({ error: 'Credenciais inválidas.' });
     const email = parsed.data.email.toLowerCase();
     const { rows } = await getControlPool().query<{
-      id: string; email: string; name: string; password_hash: string | null; role: PlatformRole; status: string;
+      id: string; email: string; name: string; password_hash: string | null; role: PlatformRole; status: string; must_change_password: boolean;
     }>(
-      `SELECT id, email, name, password_hash, role, status FROM platform_users WHERE email = $1 LIMIT 1`,
+      `SELECT id, email, name, password_hash, role, status, COALESCE(must_change_password, FALSE) AS must_change_password
+       FROM platform_users WHERE email = $1 LIMIT 1`,
       [email]
     );
     const user = rows[0];
@@ -243,8 +300,40 @@ export async function controlTenantRoutes(
     );
     return {
       token,
+      mustChangePassword: user.must_change_password,
       admin: { id: user.id, email: user.email, name: user.name, role: user.role },
     };
+  });
+
+  app.post('/control/auth/change-password', async (request, reply) => {
+    const actor = await authenticatePlatform(request, reply, ['OWNER', 'ADMIN', 'SUPPORT'], true);
+    if (!actor) return;
+    if (!actor.id) {
+      return reply.code(400).send({ error: 'Troca de senha exige login nominal.' });
+    }
+    const parsed = changePasswordSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? 'Dados inválidos.' });
+    }
+    if (parsed.data.currentPassword === parsed.data.newPassword) {
+      return reply.code(400).send({ error: 'A nova senha deve ser diferente da senha temporária.' });
+    }
+    const pool = getControlPool();
+    const { rows } = await pool.query<{ password_hash: string | null }>(
+      `SELECT password_hash FROM platform_users WHERE id = $1 LIMIT 1`,
+      [actor.id]
+    );
+    const storedHash = rows[0]?.password_hash;
+    if (!storedHash || !(await bcrypt.compare(parsed.data.currentPassword, storedHash))) {
+      return reply.code(401).send({ error: 'Senha atual incorreta.' });
+    }
+    const newHash = await bcrypt.hash(parsed.data.newPassword, 12);
+    await pool.query(
+      `UPDATE platform_users SET password_hash = $1, must_change_password = FALSE, updated_at = NOW() WHERE id = $2`,
+      [newHash, actor.id]
+    );
+    await writeAuditEvent(actor, 'platform.admin.password_changed');
+    return { ok: true, mustChangePassword: false };
   });
 
   app.get('/control/auth/me', async (request, reply) => {

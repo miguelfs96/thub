@@ -49,11 +49,15 @@ CREATE TABLE IF NOT EXISTS platform_users (
   invite_expires_at TIMESTAMPTZ,
   totp_secret_encrypted TEXT,
   totp_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
   last_login_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CHECK ((invite_token_hash IS NULL) = (invite_expires_at IS NULL))
 );
+
+ALTER TABLE platform_users
+  ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS control_audit_events (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -100,13 +100,19 @@ async function controlFetch<T>(path: string, token: string, init?: RequestInit):
   const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error((body as { error?: string }).error ?? `Erro HTTP ${res.status}`);
+    const err = new Error((body as { error?: string }).error ?? `Erro HTTP ${res.status}`) as Error & { code?: string };
+    err.code = (body as { code?: string }).code;
+    throw err;
   }
   return body as T;
 }
 
 export function PlatformAdminApp() {
   const [token, setToken] = useState<string>(() => sessionStorage.getItem(TOKEN_KEY) ?? '');
+  const [mustChangePassword, setMustChangePassword] = useState(false);
+  const [currentPasswordInput, setCurrentPasswordInput] = useState('');
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
   const [tab, setTab] = useState<TabId>('tenants');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -164,6 +170,10 @@ export function PlatformAdminApp() {
       setAdmins(aRes.admins);
       setAudit(auRes.events);
     } catch (err) {
+      if ((err as { code?: string }).code === 'PASSWORD_CHANGE_REQUIRED') {
+        setMustChangePassword(true);
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Falha ao carregar painel de controle.');
     } finally {
       setLoading(false);
@@ -191,17 +201,52 @@ export function PlatformAdminApp() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error((body as { error?: string }).error ?? 'Login inválido.');
-      const nextToken = (body as { token: string }).token;
+      const nextToken = (body as { token: string; mustChangePassword?: boolean }).token;
+      const needsChange = Boolean((body as { mustChangePassword?: boolean }).mustChangePassword);
       sessionStorage.setItem(TOKEN_KEY, nextToken);
+      setCurrentPasswordInput(needsChange ? loginPassword : '');
+      setMustChangePassword(needsChange);
       setToken(nextToken);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha no login.');
     }
   };
 
+  const handleChangePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setNotice('');
+    if (newPasswordInput.length < 12) {
+      setError('A nova senha deve ter pelo menos 12 caracteres.');
+      return;
+    }
+    if (newPasswordInput !== confirmPasswordInput) {
+      setError('A confirmação não confere com a nova senha.');
+      return;
+    }
+    try {
+      await controlFetch('/control/auth/change-password', token, {
+        method: 'POST',
+        body: JSON.stringify({
+          currentPassword: currentPasswordInput,
+          newPassword: newPasswordInput,
+        }),
+      });
+      setMustChangePassword(false);
+      setCurrentPasswordInput('');
+      setNewPasswordInput('');
+      setConfirmPasswordInput('');
+      setNotice('Senha alterada com sucesso! Acesso ao painel liberado.');
+      await loadAll(token);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao alterar senha.');
+    }
+  };
+
   const handleLogout = () => {
     sessionStorage.removeItem(TOKEN_KEY);
     setToken('');
+    setMustChangePassword(false);
     setTenants([]);
     setAdmins([]);
     setAudit([]);
@@ -442,6 +487,79 @@ export function PlatformAdminApp() {
             className="mt-4 text-xs text-zinc-400 hover:text-zinc-200 underline"
           >
             {useOperatorToken ? 'Entrar com e-mail e senha' : 'Usar token de operador'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (mustChangePassword) {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/90 p-6 shadow-xl">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="p-2 rounded-xl bg-amber-500/15 text-amber-400">
+              <Shield className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-lg font-semibold">Troca obrigatória de senha</h1>
+              <p className="text-xs text-zinc-400">Defina uma senha definitiva (mín. 12 caracteres) para liberar o painel.</p>
+            </div>
+          </div>
+
+          {error && (
+            <div className="mb-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleChangePassword} className="space-y-3">
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">Senha temporária atual</label>
+              <input
+                type="password"
+                value={currentPasswordInput}
+                onChange={(e) => setCurrentPasswordInput(e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">Nova senha (mín. 12 caracteres)</label>
+              <input
+                type="password"
+                value={newPasswordInput}
+                onChange={(e) => setNewPasswordInput(e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm"
+                required
+                minLength={12}
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">Confirmar nova senha</label>
+              <input
+                type="password"
+                value={confirmPasswordInput}
+                onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm"
+                required
+                minLength={12}
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-indigo-600 hover:bg-indigo-500 py-2 text-sm font-medium transition"
+            >
+              Salvar nova senha e continuar
+            </button>
+          </form>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="mt-4 text-xs text-zinc-400 hover:text-zinc-200 underline"
+          >
+            Sair
           </button>
         </div>
       </div>
