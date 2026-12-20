@@ -1,9 +1,9 @@
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
-import { withTransaction } from '@omnihub/db';
+import { withTenantJob, withTransaction } from '@omnihub/db';
 import {
   QUEUE_NAMES,
-  REALTIME_CHANNEL,
+  tenantRealtimeChannel,
   type AiExecutionJob,
   type InboxEventJob,
 } from '@omnihub/shared';
@@ -42,7 +42,7 @@ async function fetchWahaAvatar(externalContactId: string): Promise<string | null
 
 const worker = new Worker<InboxEventJob>(
   QUEUE_NAMES.INBOX_EVENTS,
-  async (job) => {
+  async (job) => withTenantJob(job.data.tenantId, async () => {
     const data = job.data;
     const resolvedAvatar =
       data.avatarUrl ??
@@ -224,7 +224,7 @@ const worker = new Worker<InboxEventJob>(
 
     // 5. Notificar painel em tempo real
     await publisher.publish(
-      REALTIME_CHANNEL,
+      tenantRealtimeChannel(data.tenantId),
       JSON.stringify({
         type: 'message.created',
         conversationId: result.conversationId,
@@ -236,6 +236,7 @@ const worker = new Worker<InboxEventJob>(
     // 6. Bloqueio automático: só aciona a IA se status=ai_active e permitido pela regra (pessoal/grupo/conversa)
     if (result.shouldRunAi && result.agentId) {
       await aiQueue.add('run-agent', {
+        tenantId: data.tenantId,
         conversationId: result.conversationId,
         agentId: result.agentId,
         triggerMessageId: result.messageId,
@@ -245,7 +246,7 @@ const worker = new Worker<InboxEventJob>(
         `[worker-inbox] IA não acionada para conversa ${result.conversationId} (status=${result.status}, shouldRunAi=${result.shouldRunAi}).`
       );
     }
-  },
+  }),
   { connection, concurrency: 10 }
 );
 

@@ -3,7 +3,7 @@ import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { createGroq } from '@ai-sdk/groq';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
-import type { LanguageModelV1 } from 'ai';
+import type { LanguageModel } from 'ai';
 import type { AiProviderType } from '@omnihub/shared';
 
 export interface ProviderConfig {
@@ -13,7 +13,7 @@ export interface ProviderConfig {
   modelName: string;
 }
 
-export function createLanguageModel(config: ProviderConfig): LanguageModelV1 {
+export function createLanguageModel(config: ProviderConfig): LanguageModel {
   switch (config.providerType) {
     case 'openai': {
       const openai = createOpenAI({

@@ -1,6 +1,6 @@
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
-import { query } from '@omnihub/db';
+import { query, withTenantJob } from '@omnihub/db';
 import {
   QUEUE_NAMES,
   type ChannelType,
@@ -21,16 +21,22 @@ interface FollowupStep {
   template_name?: string;
 }
 
-function isBusinessHours(now: Date): boolean {
-  const day = now.getDay();
-  const hour = now.getHours();
-  return day >= 1 && day <= 5 && hour >= 8 && hour < 18;
+function isBusinessHours(now: Date, timezone: string): boolean {
+  let parts: Record<string, string>;
+  try {
+    parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone, weekday: 'short', hour: '2-digit', hourCycle: 'h23',
+    }).formatToParts(now).map((part) => [part.type, part.value]));
+  } catch { return false; }
+  const day = parts.weekday;
+  const hour = Number(parts.hour);
+  return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].includes(day) && hour >= 8 && hour < 18;
 }
 
 const worker = new Worker<FollowupJob>(
   QUEUE_NAMES.FOLLOWUP_JOBS,
-  async (job) => {
-    const { executionId, conversationId, ruleId, stepIndex } = job.data;
+  async (job) => withTenantJob(job.data.tenantId, async () => {
+    const { tenantId, executionId, conversationId, ruleId, stepIndex } = job.data;
 
     // 1. Validar execução e conversa
     const { rows: execRows } = await query<{
@@ -65,11 +71,13 @@ const worker = new Worker<FollowupJob>(
       steps_json: FollowupStep[];
       respect_business_hours: boolean;
       is_active: boolean;
-    }>('SELECT steps_json, respect_business_hours, is_active FROM followup_rules WHERE id = $1', [
-      ruleId,
-    ]);
+      timezone: string;
+    }>('SELECT steps_json, respect_business_hours, is_active, timezone FROM followup_rules WHERE id = $1', [ruleId]);
     const rule = ruleRows[0];
-    if (!rule || !rule.is_active) return;
+    if (!rule || !rule.is_active) {
+      await query("UPDATE followup_executions SET status = 'cancelled', updated_at = NOW() WHERE id = $1 AND status = 'scheduled'", [executionId]);
+      return;
+    }
 
     const step = rule.steps_json[stepIndex];
     if (!step) {
@@ -81,10 +89,10 @@ const worker = new Worker<FollowupJob>(
     }
 
     // 3. Se fora do horário comercial permitido, reagenda para 30 min depois
-    if (rule.respect_business_hours && !isBusinessHours(new Date())) {
+    if (rule.respect_business_hours && !isBusinessHours(new Date(), rule.timezone)) {
       await followupQueue.add(
         'followup-reschedule',
-        { executionId, conversationId, ruleId, stepIndex },
+        { tenantId, executionId, conversationId, ruleId, stepIndex },
         { delay: 30 * 60 * 1000 }
       );
       return;
@@ -96,20 +104,23 @@ const worker = new Worker<FollowupJob>(
       : 0;
     const within24h = Date.now() - lastCustomerAt < 24 * 60 * 60 * 1000;
 
-    if (!within24h && step.mode !== 'whatsapp_template') {
-      console.log(
-        `[worker-followup] Janela de 24h expirada para conversa ${conversationId}; pulando passo ${stepIndex}.`
-      );
-      await query(
-        "UPDATE followup_executions SET status = 'cancelled', updated_at = NOW() WHERE id = $1",
-        [executionId]
-      );
+    if (step.mode === 'ai_generated') {
+      await query("UPDATE followup_executions SET status = 'needs_review', updated_at = NOW() WHERE id = $1", [executionId]);
       return;
     }
-
-    const content =
-      step.content ??
-      'Olá! Passando para saber se ainda podemos ajudar com sua solicitação.';
+    if (!within24h && step.mode !== 'whatsapp_template') {
+      await query("UPDATE followup_executions SET status = 'needs_review', updated_at = NOW() WHERE id = $1", [executionId]);
+      return;
+    }
+    if (step.mode === 'whatsapp_template') {
+      await query("UPDATE followup_executions SET status = 'needs_review', updated_at = NOW() WHERE id = $1", [executionId]);
+      return;
+    }
+    const content = step.content?.trim() ?? '';
+    if (step.mode === 'fixed_text' && !content) {
+      await query("UPDATE followup_executions SET status = 'needs_review', updated_at = NOW() WHERE id = $1", [executionId]);
+      return;
+    }
 
     const { rows: saved } = await query<{ id: string }>(
       `INSERT INTO messages (conversation_id, sender_type, sender_agent_id, content, metadata_json)
@@ -119,12 +130,12 @@ const worker = new Worker<FollowupJob>(
     );
 
     await outboundQueue.add('followup-outbound', {
+      tenantId,
       messageId: saved[0].id,
       conversationId,
       channel: conv.channel,
       recipientExternalId: conv.external_id,
       content,
-      templateName: step.mode === 'whatsapp_template' ? step.template_name : undefined,
     });
 
     // 5. Agendar próximo passo ou concluir
@@ -133,7 +144,7 @@ const worker = new Worker<FollowupJob>(
       const delayMs = nextStep.delay_minutes * 60 * 1000;
       const nextJob = await followupQueue.add(
         'followup-next',
-        { executionId, conversationId, ruleId, stepIndex: stepIndex + 1 },
+        { tenantId, executionId, conversationId, ruleId, stepIndex: stepIndex + 1 },
         { delay: delayMs }
       );
 
@@ -152,7 +163,7 @@ const worker = new Worker<FollowupJob>(
         [executionId]
       );
     }
-  },
+  }),
   { connection, concurrency: 5 }
 );
 

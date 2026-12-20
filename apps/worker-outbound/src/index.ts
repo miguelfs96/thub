@@ -1,6 +1,6 @@
 import { Worker } from 'bullmq';
 import { Redis } from 'ioredis';
-import { query } from '@omnihub/db';
+import { query, withTenantJob } from '@omnihub/db';
 import { QUEUE_NAMES, type OutboundMessageJob } from '@omnihub/shared';
 
 const redisUrl = process.env.REDIS_URL ?? 'redis://localhost:6379';
@@ -120,7 +120,7 @@ async function dispatchToMeta(job: OutboundMessageJob): Promise<{ externalMessag
 
 const worker = new Worker<OutboundMessageJob>(
   QUEUE_NAMES.OUTBOUND_MESSAGES,
-  async (job) => {
+  async (job) => withTenantJob(job.data.tenantId, async () => {
     const { externalMessageId } = await dispatchToMeta(job.data);
 
     if (externalMessageId) {
@@ -131,7 +131,7 @@ const worker = new Worker<OutboundMessageJob>(
         [externalMessageId, job.data.messageId]
       );
     }
-  },
+  }),
   {
     connection,
     concurrency: 5,

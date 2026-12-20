@@ -1,10 +1,10 @@
-import { generateText, type CoreMessage } from 'ai';
+import { generateText, stepCountIs, type ModelMessage } from 'ai';
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
-import { decryptSecret, query } from '@omnihub/db';
+import { decryptSecret, query, withTenantJob } from '@omnihub/db';
 import {
   QUEUE_NAMES,
-  REALTIME_CHANNEL,
+  tenantRealtimeChannel,
   type AiExecutionJob,
   type AiProviderType,
   type ChannelType,
@@ -42,8 +42,8 @@ interface ProviderRow {
 
 const worker = new Worker<AiExecutionJob>(
   QUEUE_NAMES.AI_EXECUTION,
-  async (job) => {
-    const { conversationId, agentId, humanInstruction } = job.data;
+  async (job) => withTenantJob(job.data.tenantId, async () => {
+    const { conversationId, agentId, humanInstruction, tenantId } = job.data;
     const startedAt = Date.now();
 
     // 1. Verificar se conversa ainda está ativa para IA
@@ -153,13 +153,14 @@ const worker = new Worker<AiExecutionJob>(
       .filter(Boolean)
       .join('');
 
-    const messages: CoreMessage[] = orderedMsgs.map((m) => ({
+    const messages: ModelMessage[] = orderedMsgs.map((m) => ({
       role: m.sender_type === 'contact' ? 'user' : m.sender_type === 'system' ? 'system' : 'assistant',
       content: m.content,
     }));
 
     let caseOpened = false;
     const tools = await buildAgentTools({
+      tenantId,
       conversationId,
       agentId: agent.id,
       fallbackQueueId: agent.fallback_queue_id,
@@ -191,7 +192,7 @@ const worker = new Worker<AiExecutionJob>(
         system: systemPrompt,
         messages,
         tools,
-        maxSteps: agent.max_steps,
+        stopWhen: stepCountIs(agent.max_steps),
         temperature: Number(agent.temperature ?? 0.3),
       });
     } catch (primaryErr) {
@@ -211,7 +212,7 @@ const worker = new Worker<AiExecutionJob>(
         system: systemPrompt,
         messages,
         tools,
-        maxSteps: agent.max_steps,
+        stopWhen: stepCountIs(agent.max_steps),
         temperature: Number(agent.temperature ?? 0.3),
       });
     }
@@ -230,8 +231,8 @@ const worker = new Worker<AiExecutionJob>(
         agent.id,
         usedProvider.provider_type,
         usedModel,
-        result.usage?.promptTokens ?? 0,
-        result.usage?.completionTokens ?? 0,
+        result.usage.inputTokens ?? 0,
+        result.usage.outputTokens ?? 0,
         latencyMs,
         JSON.stringify(toolNames),
         caseOpened,
@@ -254,6 +255,7 @@ const worker = new Worker<AiExecutionJob>(
       );
 
       await outboundQueue.add('ai-reply', {
+        tenantId: job.data.tenantId,
         messageId: saved[0].id,
         conversationId,
         channel: conv.channel,
@@ -262,7 +264,7 @@ const worker = new Worker<AiExecutionJob>(
       });
 
       await publisher.publish(
-        REALTIME_CHANNEL,
+        tenantRealtimeChannel(job.data.tenantId),
         JSON.stringify({
           type: 'message.created',
           conversationId,
@@ -271,7 +273,7 @@ const worker = new Worker<AiExecutionJob>(
         })
       );
     }
-  },
+  }),
   { connection, concurrency: 5 }
 );
 

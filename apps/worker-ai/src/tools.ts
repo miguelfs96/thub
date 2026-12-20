@@ -1,15 +1,16 @@
-import { tool, type CoreTool } from 'ai';
+import { tool, type Tool } from 'ai';
 import type { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { query, withTransaction } from '@omnihub/db';
 import {
-  REALTIME_CHANNEL,
+  tenantRealtimeChannel,
   type ChannelType,
   type OutboundMessageJob,
 } from '@omnihub/shared';
 
 export interface ToolRuntimeContext {
+  tenantId: string;
   conversationId: string;
   agentId: string;
   fallbackQueueId: string | null;
@@ -101,7 +102,7 @@ async function executeMoveKanbanStage(
 
 export async function buildAgentTools(
   ctx: ToolRuntimeContext
-): Promise<Record<string, CoreTool>> {
+): Promise<Record<string, Tool>> {
   const { rows: dbTools } = await query<DbToolRow>(
     `SELECT t.id, t.name, t.description, t.tool_type, t.config_json
      FROM ai_tools t
@@ -110,13 +111,13 @@ export async function buildAgentTools(
     [ctx.agentId]
   );
 
-  const tools: Record<string, CoreTool> = {};
+  const tools: Record<string, Tool> = {};
 
   // Tool nativa obrigatória: pause_and_open_case
   tools.pause_and_open_case = tool({
     description:
       'Pausa imediatamente a atuação da IA nesta conversa e abre um caso para o atendente humano quando não houver informação confiável na base ou houver exceção de negócio.',
-    parameters: z.object({
+    inputSchema: z.object({
       reason: z.enum([
         'no_knowledge',
         'cannot_complete_task',
@@ -173,6 +174,7 @@ export async function buildAgentTools(
 
       if (createdCase.transitionMsgId && ctx.pauseTransitionMessage) {
         await ctx.outboundQueue.add('pause-transition', {
+          tenantId: ctx.tenantId,
           messageId: createdCase.transitionMsgId,
           conversationId: ctx.conversationId,
           channel: ctx.channel,
@@ -182,7 +184,7 @@ export async function buildAgentTools(
       }
 
       await ctx.publisher.publish(
-        REALTIME_CHANNEL,
+        tenantRealtimeChannel(ctx.tenantId),
         JSON.stringify({
           type: 'ai_case.created',
           conversationId: ctx.conversationId,
@@ -202,7 +204,7 @@ export async function buildAgentTools(
     if (t.name === 'transfer_to_human_queue') {
       tools.transfer_to_human_queue = tool({
         description: t.description,
-        parameters: z.object({
+        inputSchema: z.object({
           queue_name: z.string(),
           note: z.string().optional(),
         }),
@@ -226,7 +228,7 @@ export async function buildAgentTools(
     } else if (t.name === 'close_conversation') {
       tools.close_conversation = tool({
         description: t.description,
-        parameters: z.object({ summary: z.string().optional() }),
+        inputSchema: z.object({ summary: z.string().optional() }),
         execute: async ({ summary }) => {
           await query(
             `UPDATE conversations
@@ -242,7 +244,7 @@ export async function buildAgentTools(
     } else if (t.name === 'move_kanban_stage') {
       tools.move_kanban_stage = tool({
         description: t.description,
-        parameters: z.object({
+        inputSchema: z.object({
           stage_name: z.string().describe('Nome da etapa no Kanban (ex.: Proposta Enviada, Ganho, Perdido)'),
           title: z.string().optional(),
           value_reais: z.number().optional(),
@@ -258,7 +260,7 @@ export async function buildAgentTools(
     } else if (t.name === 'add_conversation_tag') {
       tools.add_conversation_tag = tool({
         description: t.description,
-        parameters: z.object({ tag: z.string() }),
+        inputSchema: z.object({ tag: z.string() }),
         execute: async ({ tag }) => {
           const clean = tag.trim().toLowerCase();
           await query(
@@ -278,7 +280,7 @@ export async function buildAgentTools(
     } else if (t.name === 'update_contact_info') {
       tools.update_contact_info = tool({
         description: t.description,
-        parameters: z.object({
+        inputSchema: z.object({
           name: z.string().optional(),
           phone: z.string().optional(),
         }),
@@ -298,7 +300,7 @@ export async function buildAgentTools(
     } else if (t.name === 'transfer_to_ai_agent') {
       tools.transfer_to_ai_agent = tool({
         description: t.description,
-        parameters: z.object({ agent_name: z.string(), reason: z.string().optional() }),
+        inputSchema: z.object({ agent_name: z.string(), reason: z.string().optional() }),
         execute: async ({ agent_name }) => {
           const { rows } = await query<{ id: string }>(
             'SELECT id FROM ai_agents WHERE LOWER(name) = LOWER($1) AND is_active = TRUE LIMIT 1',
@@ -321,7 +323,7 @@ export async function buildAgentTools(
 
       tools[t.name] = tool({
         description: ruleText,
-        parameters: z.object({
+        inputSchema: z.object({
           target_value: z
             .string()
             .optional()
@@ -370,8 +372,8 @@ export async function buildAgentTools(
     } else if (t.tool_type === 'http_webhook' && t.config_json.url) {
       tools[t.name] = tool({
         description: t.description,
-        parameters: z.object({
-          payload: z.record(z.unknown()).default({}),
+        inputSchema: z.object({
+          payload: z.record(z.string(), z.unknown()).default({}),
         }),
         execute: async ({ payload }) => {
           const method = (t.config_json.method ?? 'POST').toUpperCase();
