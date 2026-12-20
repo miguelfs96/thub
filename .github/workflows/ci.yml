@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Build, Typecheck & Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_test_password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      CI: true
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: ci_test_password
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Create isolated test databases
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE omnihub_control;"
+          psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE omnihub_tenant_a;"
+          psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE omnihub_tenant_b;"
+
+      - name: Static isolation guard
+        run: |
+          if grep -rnE '\bDATABASE_URL\b|getPool\(' apps/api/src apps/worker-*/src; then
+            echo "ERROR: Operational code must not reference DATABASE_URL or getPool()."
+            exit 1
+          fi
+
+      - name: Build shared and db packages
+        run: |
+          npm run build:shared
+          npm run build:db
+
+      - name: Typecheck all workspaces
+        run: npm run typecheck
+
+      - name: Run db unit tests
+        run: npm run test:db
+
+      - name: Build and test API
+        run: |
+          npm run build:api
+          npm run test --workspace=@omnihub/api
+
+      - name: Build workers
+        run: |
+          npm run build --workspace=@omnihub/worker-ai
+          npm run build --workspace=@omnihub/worker-followup
+          npm run build --workspace=@omnihub/worker-inbox
+          npm run build --workspace=@omnihub/worker-outbound
+
+      - name: Build web app
+        run: npm run build:web
