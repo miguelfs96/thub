@@ -245,3 +245,21 @@ test('resolveRequestTenant remove a porta do host local (localhost:3001, 127.0.0
     if (prev.url === undefined) delete process.env.TENANT_DATABASE_URL_LOCAL_TEST_PORT; else process.env.TENANT_DATABASE_URL_LOCAL_TEST_PORT = prev.url;
   }
 });
+
+test('rotas /control rejeitam JWT operacional de tenant (escopo separado)', async () => {
+  const app = await buildApp({ logger: false });
+  const tenantToken = app.jwt.sign({
+    id: '00000000-0000-0000-0000-000000000002',
+    tenantId: 'tenant-a',
+    email: 'admin@empresa.test',
+    name: 'Admin Empresa',
+    role: 'ADMIN',
+  });
+  const res = await app.inject({
+    method: 'GET',
+    url: '/control/settings',
+    headers: { authorization: `Bearer ${tenantToken}` },
+  });
+  assert.equal(res.statusCode, 403);
+  await app.close();
+});

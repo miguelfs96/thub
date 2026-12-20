@@ -38,8 +38,16 @@ test('Postgres isolation & migrations integration suite', { skip: !INTEGRATION_E
   await t.test('control migrations apply and are idempotent', async () => {
     const first = await runControlMigrations();
     assert.ok(first.includes('007_tenant_control_plane.sql'));
+    assert.ok(first.includes('control_010_platform_admin.sql'));
     const second = await runControlMigrations();
     assert.deepEqual(second, []);
+
+    const { rows } = await getControlPool().query<{ key: string; value_json: unknown }>(
+      `SELECT key, value_json FROM platform_settings ORDER BY key`
+    );
+    const map = new Map(rows.map((r) => [r.key, r.value_json]));
+    assert.equal(map.get('base_domain'), 'tdeti.com.br');
+    assert.equal(map.get('max_tenants_per_node'), 4);
   });
 
   await t.test('tenant migrations apply to both isolated DBs and are idempotent', async () => {
