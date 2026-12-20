@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { query } from '@omnihub/db';
 
 const aiControlSchema = z.object({
-  reply_personal: z.boolean().optional(),
-  reply_groups: z.boolean().optional(),
+  reply_personal: z.boolean('Valor deve ser booleano').optional(),
+  reply_groups: z.boolean('Valor deve ser booleano').optional(),
 });
 
 export async function settingsRoutes(app: FastifyInstance) {

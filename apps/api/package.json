@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",
-    "@fastify/jwt": "^9.0.4",
+    "@fastify/jwt": "^10.2.9",
     "@omnihub/db": "*",
     "@omnihub/shared": "*",
     "bcryptjs": "^3.0.2",
@@ -20,7 +20,7 @@
     "fastify": "^5.2.1",
     "fastify-plugin": "^5.0.1",
     "ioredis": "^5.5.0",
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.13.0",

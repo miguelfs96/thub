@@ -2,7 +2,6 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { query } from '@omnihub/db';
 import type { InboxEventJob } from '@omnihub/shared';
-import { getInboxQueue, publishRealtimeEvent } from '../lib/queues.js';
 
 let activeWhatsappProvider: 'waha' | 'meta_cloud' =
   process.env.WHATSAPP_PROVIDER === 'meta_cloud' ? 'meta_cloud' : 'waha';
@@ -10,7 +9,7 @@ let activeWhatsappProvider: 'waha' | 'meta_cloud' =
 function getWahaConfig() {
   return {
     baseUrl: (process.env.WAHA_BASE_URL ?? 'http://waha:3000').replace(/\/$/, ''),
-    apiKey: process.env.WAHA_API_KEY ?? 'omnihub_waha_secret',
+    apiKey: process.env.WAHA_API_KEY ?? '',
     session: process.env.WAHA_SESSION ?? 'default',
   };
 }
@@ -22,7 +21,7 @@ function wahaHeaders(apiKey: string): Record<string, string> {
   };
 }
 
-export function normalizeWahaWebhookPayload(payload: unknown): InboxEventJob | null {
+export function normalizeWahaWebhookPayload(payload: unknown, tenantId: string): InboxEventJob | null {
   if (!payload || typeof payload !== 'object') return null;
   const data = payload as {
     event?: string;
@@ -83,6 +82,7 @@ export function normalizeWahaWebhookPayload(payload: unknown): InboxEventJob | n
   if (!content && !mediaUrl) return null;
 
   return {
+    tenantId,
     channel: 'whatsapp',
     externalContactId: data.payload.from,
     contactName: data.payload._data?.notifyName,
@@ -303,64 +303,9 @@ export async function whatsappRoutes(app: FastifyInstance) {
     }
   });
 
-  // Webhook de mensagens e reações recebidas do WAHA
-  app.post('/webhooks/waha', async (request, reply) => {
-    const body = request.body as {
-      event?: string;
-      payload?: {
-        fromMe?: boolean;
-        reaction?: { text?: string; messageId?: string };
-      };
-    };
-
-    if (body?.event === 'message.reaction' && body.payload?.reaction?.messageId) {
-      const emoji = body.payload.reaction.text ?? '';
-      const targetExternalId = body.payload.reaction.messageId;
-      const reactorType = body.payload.fromMe ? 'human' : 'client';
-
-      const { rows } = await query<{
-        id: string;
-        conversation_id: string;
-        metadata_json: { reactions?: Array<{ emoji: string; from: string }> };
-      }>(
-        `SELECT id, conversation_id, metadata_json
-         FROM messages
-         WHERE external_message_id = $1
-         LIMIT 1`,
-        [targetExternalId]
-      );
-
-      if (rows[0]) {
-        const current = Array.isArray(rows[0].metadata_json?.reactions)
-          ? rows[0].metadata_json.reactions
-          : [];
-        const filtered = current.filter((r) => r.from !== reactorType);
-        const nextReactions = emoji ? [...filtered, { emoji, from: reactorType }] : filtered;
-        const nextMeta = { ...(rows[0].metadata_json ?? {}), reactions: nextReactions };
-
-        await query('UPDATE messages SET metadata_json = $1::jsonb WHERE id = $2', [
-          JSON.stringify(nextMeta),
-          rows[0].id,
-        ]);
-
-        await publishRealtimeEvent({
-          type: 'message.updated',
-          conversationId: rows[0].conversation_id,
-          payload: { messageId: rows[0].id },
-          timestamp: new Date().toISOString(),
-        });
-      }
-
-      return reply.code(200).send({ received: 1 });
-    }
-
-    const job = normalizeWahaWebhookPayload(request.body);
-    if (job) {
-      await getInboxQueue().add('waha-inbound', job, {
-        removeOnComplete: 500,
-        removeOnFail: 1000,
-      });
-    }
-    return reply.code(200).send({ received: job ? 1 : 0 });
+  // Desabilitado até a sessão WAHA estar associada a um tenant no plano de controle.
+  app.post('/webhooks/waha', async (_request, reply) => {
+    return reply.code(503).send({ error: 'Webhook WAHA indisponível até configurar a sessão para uma empresa.' });
   });
+
 }

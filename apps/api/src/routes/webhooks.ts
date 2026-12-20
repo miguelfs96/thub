@@ -1,11 +1,10 @@
 import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { InboxEventJob } from '@omnihub/shared';
-import { getInboxQueue } from '../lib/queues.js';
 
 export function verifyMetaSignature(rawBody: string, signatureHeader?: string): boolean {
   const appSecret = process.env.META_APP_SECRET;
-  if (!appSecret) return true; // Se não configurado, aceita em modo dev
+  if (!appSecret) return process.env.NODE_ENV !== 'production'; // sem assinatura só em desenvolvimento local
   if (!signatureHeader || !signatureHeader.startsWith('sha256=')) return false;
 
   const expected = `sha256=${crypto
@@ -22,7 +21,7 @@ export function verifyMetaSignature(rawBody: string, signatureHeader?: string): 
  * Normaliza eventos recebidos da Meta Cloud API (WhatsApp, Instagram, Messenger)
  * para a fila unificada `inbox-events`.
  */
-export function normalizeMetaWebhookPayload(payload: unknown): InboxEventJob[] {
+export function normalizeMetaWebhookPayload(payload: unknown, tenantId: string): InboxEventJob[] {
   const jobs: InboxEventJob[] = [];
   if (!payload || typeof payload !== 'object') return jobs;
 
@@ -68,6 +67,7 @@ export function normalizeMetaWebhookPayload(payload: unknown): InboxEventJob[] {
           if (!msg.from) continue;
           const content = msg.text?.body ?? `[Mensagem ${msg.type ?? 'mídia'}]`;
           jobs.push({
+            tenantId,
             channel: 'whatsapp',
             externalContactId: msg.from,
             contactName: contactMap.get(msg.from),
@@ -89,6 +89,7 @@ export function normalizeMetaWebhookPayload(payload: unknown): InboxEventJob[] {
         if (!senderId || !text) continue;
 
         jobs.push({
+          tenantId,
           channel,
           externalContactId: senderId,
           externalMessageId: event.message?.mid,
@@ -111,7 +112,8 @@ export async function webhookRoutes(app: FastifyInstance) {
       'hub.challenge'?: string;
     };
 
-    const verifyToken = process.env.META_VERIFY_TOKEN ?? 'omnihub_meta_verify_token';
+    const verifyToken = process.env.META_VERIFY_TOKEN;
+    if (!verifyToken) return reply.code(503).send({ error: 'Webhook Meta não configurado.' });
     if (query['hub.mode'] === 'subscribe' && query['hub.verify_token'] === verifyToken) {
       return reply.code(200).send(query['hub.challenge'] ?? '');
     }
@@ -119,28 +121,9 @@ export async function webhookRoutes(app: FastifyInstance) {
     return reply.code(403).send({ error: 'Token de verificação Meta inválido.' });
   });
 
-  // Recebimento de eventos da Meta
-  app.post('/webhooks/meta', async (request, reply) => {
-    const signature = request.headers['x-hub-signature-256'] as string | undefined;
-    const rawBody = JSON.stringify(request.body ?? {});
-
-    if (!verifyMetaSignature(rawBody, signature)) {
-      return reply.code(401).send({ error: 'Assinatura Meta inválida.' });
-    }
-
-    const jobs = normalizeMetaWebhookPayload(request.body);
-    if (jobs.length > 0) {
-      const queue = getInboxQueue();
-      await Promise.all(
-        jobs.map((job) =>
-          queue.add('meta-inbound', job, {
-            removeOnComplete: 500,
-            removeOnFail: 1000,
-          })
-        )
-      );
-    }
-
-    return reply.code(200).send({ received: jobs.length });
+  // Desabilitado até existir mapeamento verificado da conta Meta para tenant no plano de controle.
+  app.post('/webhooks/meta', async (_request, reply) => {
+    return reply.code(503).send({ error: 'Webhook Meta indisponível até configurar a associação da conta a uma empresa.' });
   });
+
 }

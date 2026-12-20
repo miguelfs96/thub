@@ -13,12 +13,12 @@ const providerSchema = z.object({
     'openrouter',
     'ollama',
   ]),
-  display_name: z.string().min(2),
-  api_key: z.string().min(1),
-  base_url: z.string().url().optional().nullable(),
-  default_model: z.string().min(1),
-  is_fallback: z.boolean().default(false),
-  is_active: z.boolean().default(true),
+  display_name: z.string('Valor deve ser texto').min(2),
+  api_key: z.string('Valor deve ser texto').min(1),
+  base_url: z.string('Valor deve ser texto').url().optional().nullable(),
+  default_model: z.string('Valor deve ser texto').min(1),
+  is_fallback: z.boolean('Valor deve ser booleano').default(false),
+  is_active: z.boolean('Valor deve ser booleano').default(true),
 });
 
 const updateProviderSchema = providerSchema.partial();

@@ -5,6 +5,7 @@ import type { UserRole } from '@omnihub/shared';
 
 export interface AuthUser {
   id: string;
+  tenantId: string;
   email: string;
   name: string;
   role: UserRole;
@@ -25,14 +26,22 @@ declare module 'fastify' {
 }
 
 export const authPlugin = fp(async (app) => {
+  const jwtSecret = process.env.JWT_SECRET;
+  if (!jwtSecret || jwtSecret.length < 32) {
+    throw new Error('JWT_SECRET de pelo menos 32 caracteres é obrigatório. Configure um segredo aleatório em todo ambiente.');
+  }
+
   await app.register(jwt, {
-    secret: process.env.JWT_SECRET ?? 'dev-jwt-secret-change-in-production',
+    secret: jwtSecret,
     sign: { expiresIn: '12h' },
   });
 
   app.decorate('authenticate', async (request: FastifyRequest, reply: FastifyReply) => {
     try {
       await request.jwtVerify();
+      if (!request.user.tenantId || request.user.tenantId !== request.tenant?.id) {
+        return reply.code(401).send({ error: 'Token inválido para esta empresa.' });
+      }
     } catch {
       return reply.code(401).send({ error: 'Token inválido ou expirado.' });
     }
@@ -41,6 +50,9 @@ export const authPlugin = fp(async (app) => {
   app.decorate('requireAdmin', async (request: FastifyRequest, reply: FastifyReply) => {
     try {
       await request.jwtVerify();
+      if (!request.user.tenantId || request.user.tenantId !== request.tenant?.id) {
+        return reply.code(401).send({ error: 'Token inválido para esta empresa.' });
+      }
     } catch {
       return reply.code(401).send({ error: 'Token inválido ou expirado.' });
     }

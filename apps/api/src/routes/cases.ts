@@ -5,10 +5,10 @@ import { getAiQueue, publishRealtimeEvent } from '../lib/queues.js';
 
 const resolveCaseSchema = z.object({
   action: z.enum(['instruct_and_resume', 'takeover_human', 'resolve_and_close']),
-  human_instruction: z.string().optional(),
-  save_to_knowledge: z.boolean().default(false),
-  knowledge_collection_id: z.string().uuid().optional(),
-  knowledge_title: z.string().optional(),
+  human_instruction: z.string('Valor deve ser texto').optional(),
+  save_to_knowledge: z.boolean('Valor deve ser booleano').default(false),
+  knowledge_collection_id: z.string('Valor deve ser texto').uuid().optional(),
+  knowledge_title: z.string('Valor deve ser texto').optional(),
 });
 
 export async function caseRoutes(app: FastifyInstance) {
@@ -134,6 +134,7 @@ export async function caseRoutes(app: FastifyInstance) {
     if (d.action === 'instruct_and_resume' && result.updated.agent_id) {
       await getAiQueue()
         .add('resume-after-case', {
+          tenantId: request.user.tenantId,
           conversationId: result.conversationId,
           agentId: result.updated.agent_id,
           humanInstruction: d.human_instruction,
@@ -142,6 +143,7 @@ export async function caseRoutes(app: FastifyInstance) {
     }
 
     await publishRealtimeEvent({
+      tenantId: request.user.tenantId,
       type: 'ai_case.resolved',
       conversationId: result.conversationId,
       payload: { caseId: id, action: d.action },

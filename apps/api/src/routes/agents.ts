@@ -3,20 +3,20 @@ import { z } from 'zod';
 import { query, withTransaction } from '@omnihub/db';
 
 const agentSchema = z.object({
-  name: z.string().min(2),
-  description: z.string().optional().nullable(),
-  provider_id: z.string().uuid().optional().nullable(),
-  model_name: z.string().min(1).default('gpt-4o-mini'),
-  temperature: z.number().min(0).max(2).default(0.3),
-  system_prompt: z.string().min(1),
-  pause_criteria: z.string().optional().nullable(),
-  fallback_queue_id: z.string().uuid().optional().nullable(),
-  pause_transition_message: z.string().optional().nullable(),
-  max_steps: z.number().int().min(1).max(25).default(6),
-  is_default: z.boolean().default(false),
-  is_active: z.boolean().default(true),
-  tool_ids: z.array(z.string().uuid()).optional(),
-  collection_ids: z.array(z.string().uuid()).optional(),
+  name: z.string('Valor deve ser texto').min(2),
+  description: z.string('Valor deve ser texto').optional().nullable(),
+  provider_id: z.string('Valor deve ser texto').uuid().optional().nullable(),
+  model_name: z.string('Valor deve ser texto').min(1).default('gpt-4o-mini'),
+  temperature: z.number('Valor deve ser numérico').min(0).max(2).default(0.3),
+  system_prompt: z.string('Valor deve ser texto').min(1),
+  pause_criteria: z.string('Valor deve ser texto').optional().nullable(),
+  fallback_queue_id: z.string('Valor deve ser texto').uuid().optional().nullable(),
+  pause_transition_message: z.string('Valor deve ser texto').optional().nullable(),
+  max_steps: z.number('Valor deve ser numérico').int().min(1).max(25).default(6),
+  is_default: z.boolean('Valor deve ser booleano').default(false),
+  is_active: z.boolean('Valor deve ser booleano').default(true),
+  tool_ids: z.array(z.string('Valor deve ser texto').uuid()).optional(),
+  collection_ids: z.array(z.string('Valor deve ser texto').uuid()).optional(),
 });
 
 const updateAgentSchema = agentSchema.partial();

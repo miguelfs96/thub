@@ -3,51 +3,51 @@ import { z } from 'zod';
 import { query } from '@omnihub/db';
 
 const stageSchema = z.object({
-  name: z.string().min(2),
-  color: z.string().default('#4F6BFF'),
-  ai_criteria: z.string().optional().nullable(),
-  is_won: z.boolean().default(false),
-  is_lost: z.boolean().default(false),
+  name: z.string('Valor deve ser texto').min(2),
+  color: z.string('Valor deve ser texto').default('#4F6BFF'),
+  ai_criteria: z.string('Valor deve ser texto').optional().nullable(),
+  is_won: z.boolean('Valor deve ser booleano').default(false),
+  is_lost: z.boolean('Valor deve ser booleano').default(false),
 });
 
 const dealSchema = z.object({
-  stage_id: z.string().uuid(),
-  contact_id: z.string().uuid().optional().nullable(),
-  conversation_id: z.string().uuid().optional().nullable(),
-  title: z.string().min(2),
-  value_cents: z.number().int().min(0).default(0),
-  notes: z.string().optional().nullable(),
+  stage_id: z.string('Valor deve ser texto').uuid(),
+  contact_id: z.string('Valor deve ser texto').uuid().optional().nullable(),
+  conversation_id: z.string('Valor deve ser texto').uuid().optional().nullable(),
+  title: z.string('Valor deve ser texto').min(2),
+  value_cents: z.number('Valor deve ser numérico').int().min(0).default(0),
+  notes: z.string('Valor deve ser texto').optional().nullable(),
 });
 
 const updateDealSchema = z.object({
-  stage_id: z.string().uuid().optional(),
-  title: z.string().min(2).optional(),
-  value_cents: z.number().int().min(0).optional(),
-  lost_reason: z.string().optional().nullable(),
-  notes: z.string().optional().nullable(),
-  assigned_user_id: z.string().uuid().optional().nullable(),
+  stage_id: z.string('Valor deve ser texto').uuid().optional(),
+  title: z.string('Valor deve ser texto').min(2).optional(),
+  value_cents: z.number('Valor deve ser numérico').int().min(0).optional(),
+  lost_reason: z.string('Valor deve ser texto').optional().nullable(),
+  notes: z.string('Valor deve ser texto').optional().nullable(),
+  assigned_user_id: z.string('Valor deve ser texto').uuid().optional().nullable(),
 });
 
 const quickReplySchema = z.object({
-  shortcut: z.string().min(2).max(40),
-  title: z.string().min(2).max(80),
-  content: z.string().min(1),
+  shortcut: z.string('Valor deve ser texto').min(2).max(40),
+  title: z.string('Valor deve ser texto').min(2).max(80),
+  content: z.string('Valor deve ser texto').min(1),
 });
 
 const taskSchema = z.object({
-  contact_id: z.string().uuid().optional().nullable(),
-  deal_id: z.string().uuid().optional().nullable(),
-  assigned_user_id: z.string().uuid().optional().nullable(),
-  title: z.string().min(2),
+  contact_id: z.string('Valor deve ser texto').uuid().optional().nullable(),
+  deal_id: z.string('Valor deve ser texto').uuid().optional().nullable(),
+  assigned_user_id: z.string('Valor deve ser texto').uuid().optional().nullable(),
+  title: z.string('Valor deve ser texto').min(2),
   task_type: z.enum(['follow_up', 'meeting', 'call', 'task']).default('task'),
-  due_at: z.string().optional().nullable(),
+  due_at: z.string('Valor deve ser texto').optional().nullable(),
 });
 
 const updateTaskSchema = z.object({
   status: z.enum(['pending', 'done']).optional(),
-  title: z.string().min(2).optional(),
-  due_at: z.string().optional().nullable(),
-  assigned_user_id: z.string().uuid().optional().nullable(),
+  title: z.string('Valor deve ser texto').min(2).optional(),
+  due_at: z.string('Valor deve ser texto').optional().nullable(),
+  assigned_user_id: z.string('Valor deve ser texto').uuid().optional().nullable(),
 });
 
 export async function crmRoutes(app: FastifyInstance) {

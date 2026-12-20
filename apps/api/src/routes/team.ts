@@ -4,26 +4,26 @@ import { z } from 'zod';
 import { query } from '@omnihub/db';
 
 const createUserSchema = z.object({
-  name: z.string().min(2),
-  email: z.string().email(),
-  password: z.string().min(6),
+  name: z.string('Valor deve ser texto').min(2),
+  email: z.string('Valor deve ser texto').email(),
+  password: z.string('Valor deve ser texto').min(6),
   role: z.enum(['ADMIN', 'AGENT']).default('AGENT'),
 });
 
 const updateUserSchema = z.object({
-  name: z.string().min(2).optional(),
+  name: z.string('Valor deve ser texto').min(2).optional(),
   role: z.enum(['ADMIN', 'AGENT']).optional(),
-  is_active: z.boolean().optional(),
-  password: z.string().min(6).optional(),
+  is_active: z.boolean('Valor deve ser booleano').optional(),
+  password: z.string('Valor deve ser texto').min(6).optional(),
 });
 
 const createQueueSchema = z.object({
-  name: z.string().min(2),
-  description: z.string().optional(),
+  name: z.string('Valor deve ser texto').min(2),
+  description: z.string('Valor deve ser texto').optional(),
 });
 
 const queueMemberSchema = z.object({
-  userId: z.string().uuid(),
+  userId: z.string('Valor deve ser texto').uuid(),
 });
 
 export async function teamRoutes(app: FastifyInstance) {

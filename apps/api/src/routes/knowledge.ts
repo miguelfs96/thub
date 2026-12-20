@@ -3,15 +3,15 @@ import { z } from 'zod';
 import { query } from '@omnihub/db';
 
 const collectionSchema = z.object({
-  name: z.string().min(2),
-  description: z.string().optional().nullable(),
+  name: z.string('Valor deve ser texto').min(2),
+  description: z.string('Valor deve ser texto').optional().nullable(),
 });
 
 const ingestChunkSchema = z.object({
-  source_title: z.string().min(2),
-  content: z.string().min(10),
-  metadata_json: z.record(z.unknown()).default({}),
-  embedding: z.array(z.number()).length(1536).optional(),
+  source_title: z.string('Valor deve ser texto').min(2),
+  content: z.string('Valor deve ser texto').min(10),
+  metadata_json: z.record(z.string('Valor deve ser texto'), z.unknown()).default({}),
+  embedding: z.array(z.number('Valor deve ser numérico')).length(1536).optional(),
 });
 
 export async function knowledgeRoutes(app: FastifyInstance) {

@@ -3,14 +3,14 @@ import { z } from 'zod';
 import { query } from '@omnihub/db';
 
 const routingRuleSchema = z.object({
-  name: z.string().min(2),
-  priority: z.number().int().min(1).max(10000).default(100),
+  name: z.string('Valor deve ser texto').min(2),
+  priority: z.number('Valor deve ser numérico').int().min(1).max(10000).default(100),
   condition_type: z.enum(['channel', 'business_hours', 'keyword', 'contact_tag', 'ai_intent']),
-  condition_config_json: z.record(z.unknown()).default({}),
+  condition_config_json: z.record(z.string('Valor deve ser texto'), z.unknown()).default({}),
   target_type: z.enum(['ai_agent', 'human_queue']),
-  target_id: z.string().uuid(),
-  welcome_message: z.string().optional().nullable(),
-  is_active: z.boolean().default(true),
+  target_id: z.string('Valor deve ser texto').uuid(),
+  welcome_message: z.string('Valor deve ser texto').optional().nullable(),
+  is_active: z.boolean('Valor deve ser booleano').default(true),
 });
 
 export async function routerRoutes(app: FastifyInstance) {

@@ -2,7 +2,7 @@ import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import {
   QUEUE_NAMES,
-  REALTIME_CHANNEL,
+  tenantRealtimeChannel,
   type AiExecutionJob,
   type InboxEventJob,
   type OutboundMessageJob,
@@ -59,7 +59,7 @@ export function getOutboundQueue(): Queue<OutboundMessageJob> {
 
 export async function publishRealtimeEvent(event: RealtimeEvent): Promise<void> {
   try {
-    await getRedisConnection().publish(REALTIME_CHANNEL, JSON.stringify(event));
+    await getRedisConnection().publish(tenantRealtimeChannel(event.tenantId), JSON.stringify(event));
   } catch {
     // Não derruba a API se o Redis estiver indisponível em ambiente de teste
   }

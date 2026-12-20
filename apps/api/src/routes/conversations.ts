@@ -5,21 +5,21 @@ import type { ChannelType } from '@omnihub/shared';
 import { getOutboundQueue, publishRealtimeEvent } from '../lib/queues.js';
 
 const sendMessageSchema = z.object({
-  content: z.string().min(1),
-  is_internal_note: z.boolean().optional(),
-  reply_to_message_id: z.string().uuid().optional(),
+  content: z.string('Valor deve ser texto').min(1),
+  is_internal_note: z.boolean('Valor deve ser booleano').optional(),
+  reply_to_message_id: z.string('Valor deve ser texto').uuid().optional(),
 });
 
 const reactSchema = z.object({
-  emoji: z.string().max(16),
+  emoji: z.string('Valor deve ser texto').max(16),
 });
 
 const toggleAiSchema = z.object({
-  enabled: z.boolean(),
+  enabled: z.boolean('Valor deve ser booleano'),
 });
 
 const tagsSchema = z.object({
-  tags: z.array(z.string().min(1).max(40)),
+  tags: z.array(z.string('Valor deve ser texto').min(1).max(40)),
 });
 
 export async function conversationRoutes(app: FastifyInstance) {
@@ -164,6 +164,7 @@ export async function conversationRoutes(app: FastifyInstance) {
     if (!isInternalNote) {
       await getOutboundQueue()
         .add('human-reply', {
+          tenantId: request.user.tenantId,
           messageId: message.message.id,
           conversationId: id,
           channel: message.conv.channel,
@@ -175,6 +176,7 @@ export async function conversationRoutes(app: FastifyInstance) {
     }
 
     await publishRealtimeEvent({
+      tenantId: request.user.tenantId,
       type: 'message.created',
       conversationId: id,
       payload: { message: message.message },
@@ -240,6 +242,7 @@ export async function conversationRoutes(app: FastifyInstance) {
       }
 
       await publishRealtimeEvent({
+        tenantId: request.user.tenantId,
         type: 'message.updated',
         conversationId: id,
         payload: { messageId: msgId, reactions: nextReactions },
@@ -279,6 +282,7 @@ export async function conversationRoutes(app: FastifyInstance) {
     if (!rows[0]) return reply.code(404).send({ error: 'Conversa não encontrada.' });
 
     await publishRealtimeEvent({
+      tenantId: request.user.tenantId,
       type: 'conversation.updated',
       conversationId: id,
       payload: { status: 'closed' },
@@ -335,6 +339,7 @@ export async function conversationRoutes(app: FastifyInstance) {
     if (!updated) return reply.code(404).send({ error: 'Conversa não encontrada.' });
 
     await publishRealtimeEvent({
+      tenantId: request.user.tenantId,
       type: 'conversation.updated',
       conversationId: id,
       payload: { status: 'ai_active' },
@@ -398,6 +403,7 @@ export async function conversationRoutes(app: FastifyInstance) {
     if (!updated) return reply.code(404).send({ error: 'Conversa não encontrada.' });
 
     await publishRealtimeEvent({
+      tenantId: request.user.tenantId,
       type: 'conversation.updated',
       conversationId: id,
       payload: { ai_enabled: enabled, status: updated.status },

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
-import { REALTIME_CHANNEL } from '@omnihub/shared';
+import { tenantRealtimeChannel } from '@omnihub/shared';
 
 export async function eventRoutes(app: FastifyInstance) {
   app.get('/events', async (request, reply) => {
@@ -13,6 +13,11 @@ export async function eventRoutes(app: FastifyInstance) {
       }
     } catch {
       return reply.code(401).send({ error: 'Token inválido ou expirado.' });
+    }
+
+    const claims = queryToken ? app.jwt.verify<{ tenantId?: string }>(queryToken) : request.user;
+    if (!claims?.tenantId || claims.tenantId !== request.tenant?.id) {
+      return reply.code(401).send({ error: 'Token inválido para esta empresa.' });
     }
 
     reply.raw.writeHead(200, {
@@ -32,7 +37,7 @@ export async function eventRoutes(app: FastifyInstance) {
 
     try {
       await subscriber.connect();
-      await subscriber.subscribe(REALTIME_CHANNEL);
+      await subscriber.subscribe(tenantRealtimeChannel(claims.tenantId));
       subscriber.on('message', onMessage);
     } catch {
       reply.raw.write(`event: status\ndata: {"connected":false}\n\n`);

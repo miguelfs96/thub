@@ -3,16 +3,16 @@ import { z } from 'zod';
 import { query } from '@omnihub/db';
 
 const toolSchema = z.object({
-  name: z.string().regex(/^[a-z0-9_]+$/),
-  description: z.string().min(3),
+  name: z.string('Valor deve ser texto').regex(/^[a-z0-9_]+$/),
+  description: z.string('Valor deve ser texto').min(3),
   tool_type: z.enum(['builtin', 'http_webhook', 'mcp', 'prompt_action']),
-  config_json: z.record(z.unknown()).default({}),
-  input_schema_json: z.record(z.unknown()).default({}),
-  is_active: z.boolean().default(true),
+  config_json: z.record(z.string('Valor deve ser texto'), z.unknown()).default({}),
+  input_schema_json: z.record(z.string('Valor deve ser texto'), z.unknown()).default({}),
+  is_active: z.boolean('Valor deve ser booleano').default(true),
 });
 
 const testToolSchema = z.object({
-  payload: z.record(z.unknown()).default({}),
+  payload: z.record(z.string('Valor deve ser texto'), z.unknown()).default({}),
 });
 
 export async function toolRoutes(app: FastifyInstance) {

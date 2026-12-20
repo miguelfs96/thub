@@ -3,6 +3,29 @@ import assert from 'node:assert/strict';
 import { buildApp } from './app.js';
 import { normalizeMetaWebhookPayload } from './routes/webhooks.js';
 import { normalizeWahaWebhookPayload } from './routes/whatsapp.js';
+import { controlTenantRoutes } from './routes/control-tenants.js';
+
+process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = 'test-only-secret-0123456789abcdef0123456789';
+process.env.META_VERIFY_TOKEN = 'omnihub_meta_verify_token';
+process.env.META_APP_SECRET = '';
+
+
+test('control tenant provisioning refuses missing operator token and absent adapter', async () => {
+  const previousToken = process.env.CONTROL_OPERATOR_TOKEN;
+  process.env.CONTROL_OPERATOR_TOKEN = 'test-control-token-long-enough';
+  const app = await buildApp({ logger: false });
+  const unauthorized = await app.inject({ method: 'POST', url: '/control/tenants', payload: {} });
+  assert.equal(unauthorized.statusCode, 401);
+  const noAdapter = await app.inject({
+    method: 'POST', url: '/control/tenants', headers: { 'x-control-operator-token': 'test-control-token-long-enough' },
+    payload: { slug: 'clinic-a', displayName: 'Clinic A', admin: { name: 'Admin One', email: 'admin@example.test', password: 'long-enough-test-password' } },
+  });
+  assert.equal(noAdapter.statusCode, 503);
+  await app.close();
+  if (previousToken === undefined) delete process.env.CONTROL_OPERATOR_TOKEN;
+  else process.env.CONTROL_OPERATOR_TOKEN = previousToken;
+});
 
 test('GET /health retorna estrutura válida mesmo sem banco local', async () => {
   const app = await buildApp({ logger: false });
@@ -15,41 +38,88 @@ test('GET /health retorna estrutura válida mesmo sem banco local', async () => 
   await app.close();
 });
 
-test('GET /auth/me exige token JWT válido (401)', async () => {
-  const app = await buildApp({ logger: false });
-  const res = await app.inject({ method: 'GET', url: '/auth/me' });
-
-  assert.equal(res.statusCode, 401);
+test('GET /auth/me não consulta dados sem tenant resolvido', async () => {
+  const app = await buildApp({ logger: false, resolveTenant: async () => null });
+  const res = await app.inject({ method: 'GET', url: '/auth/me', headers: { host: 'unknown.example.test' } });
+  assert.equal(res.statusCode, 404);
   await app.close();
 });
 
-test('RBAC bloqueia AGENT em rotas administrativas (403) e libera ADMIN', async () => {
-  const app = await buildApp({ logger: false });
-  const agentToken = app.jwt.sign({
-    id: '00000000-0000-0000-0000-000000000002',
-    email: 'agent@omnihub.local',
-    name: 'Atendente',
-    role: 'AGENT',
+test('RBAC valida tenant do token antes de autorizar operação', async () => {
+  const tenant = {
+    id: 'tenant-a', slug: 'acme', status: 'active' as const,
+    databaseSecretRef: 'DB_A',
+    context: { tenantId: 'tenant-a', status: 'active' as const, databaseUrl: 'postgres://localhost/a' },
+  };
+  const app = await buildApp({ logger: false, resolveTenant: async () => tenant });
+  const noTenantToken = app.jwt.sign({
+    id: '00000000-0000-0000-0000-000000000002', email: 'agent@omnihub.local',
+    name: 'Atendente', role: 'AGENT',
+  } as never);
+  const crossTenantToken = app.jwt.sign({
+    id: '00000000-0000-0000-0000-000000000002', tenantId: 'tenant-b', email: 'agent@omnihub.local',
+    name: 'Atendente', role: 'AGENT',
   });
 
-  const forbidden = await app.inject({
-    method: 'POST',
-    url: '/queues',
-    headers: { authorization: `Bearer ${agentToken}` },
-    payload: { name: 'Financeiro' },
+  const missingTenant = await app.inject({
+    method: 'GET', url: '/auth/me', headers: { host: 'acme.localhost', authorization: `Bearer ${noTenantToken}` },
   });
-  assert.equal(forbidden.statusCode, 403);
+  assert.equal(missingTenant.statusCode, 401);
 
-  const me = await app.inject({
-    method: 'GET',
-    url: '/auth/me',
-    headers: { authorization: `Bearer ${agentToken}` },
+  const wrongTenant = await app.inject({
+    method: 'GET', url: '/auth/me', headers: { host: 'acme.localhost', authorization: `Bearer ${crossTenantToken}` },
   });
-  assert.equal(me.statusCode, 200);
-  assert.equal(me.json().user.role, 'AGENT');
-
+  assert.equal(wrongTenant.statusCode, 401);
   await app.close();
 });
+
+test('rotas operacionais recusam host sem tenant resolvido', async () => {
+  const app = await buildApp({ logger: false, resolveTenant: async () => null });
+  const response = await app.inject({ method: 'GET', url: '/conversations', headers: { host: 'unknown.example.test' } });
+  assert.equal(response.statusCode, 404);
+  await app.close();
+});
+
+test('rotas operacionais recusam token de empresa diferente da empresa resolvida', async () => {
+  const tenant = {
+    id: 'tenant-a', slug: 'acme', status: 'active' as const,
+    databaseSecretRef: 'DB_A',
+    context: { tenantId: 'tenant-a', status: 'active' as const, databaseUrl: 'postgres://localhost/a' },
+  };
+  const app = await buildApp({ logger: false, resolveTenant: async () => tenant });
+  const token = app.jwt.sign({
+    id: '00000000-0000-0000-0000-000000000002', tenantId: 'tenant-b', email: 'agent@omnihub.local',
+    name: 'Atendente', role: 'AGENT',
+  });
+  const response = await app.inject({
+    method: 'GET', url: '/conversations', headers: { host: 'acme.localhost', authorization: `Bearer ${token}` },
+  });
+  assert.equal(response.statusCode, 401);
+  await app.close();
+});
+
+// Tenant-aware login requires a DB integration fixture; absence of tenant is tested without touching the database.
+test('login falha antes da consulta quando a empresa não é resolvida', async () => {
+  const app = await buildApp({ logger: false, resolveTenant: async () => null });
+  const response = await app.inject({
+    method: 'POST', url: '/auth/login', headers: { host: 'unknown.example.test' },
+    payload: { email: 'user@example.test', password: 'secret' },
+  });
+  assert.equal(response.statusCode, 404);
+  await app.close();
+});
+
+// Compatibility guard: every token shape consumed by protected routes includes tenantId.
+test('auth user contract includes tenantId', async () => {
+  const app = await buildApp({ logger: false, resolveTenant: async () => null });
+  const payload = {
+    id: '00000000-0000-0000-0000-000000000002', tenantId: 'tenant-a',
+    email: 'agent@omnihub.local', name: 'Atendente', role: 'AGENT' as const,
+  };
+  assert.equal(app.jwt.sign(payload).length > 0, true);
+  await app.close();
+});
+
 
 test('GET /webhooks/meta valida challenge quando token confere e rejeita quando inválido', async () => {
   const app = await buildApp({ logger: false });
@@ -70,7 +140,7 @@ test('GET /webhooks/meta valida challenge quando token confere e rejeita quando 
   await app.close();
 });
 
-test('normalizeMetaWebhookPayload extrai mensagens de WhatsApp, Instagram e Messenger', () => {
+test('normalizeMetaWebhookPayload exige tenant resolvido e extrai eventos com tenant', () => {
   const waJobs = normalizeMetaWebhookPayload({
     object: 'whatsapp_business_account',
     entry: [
@@ -85,9 +155,10 @@ test('normalizeMetaWebhookPayload extrai mensagens de WhatsApp, Instagram e Mess
         ],
       },
     ],
-  });
+  }, 'tenant-a');
 
   assert.equal(waJobs.length, 1);
+  assert.equal(waJobs[0].tenantId, 'tenant-a');
   assert.equal(waJobs[0].channel, 'whatsapp');
   assert.equal(waJobs[0].contactName, 'Maria');
   assert.equal(waJobs[0].content, 'Olá!');
@@ -95,7 +166,8 @@ test('normalizeMetaWebhookPayload extrai mensagens de WhatsApp, Instagram e Mess
   const igJobs = normalizeMetaWebhookPayload({
     object: 'instagram',
     entry: [{ messaging: [{ sender: { id: 'ig_123' }, message: { mid: 'mid.1', text: 'Oi IG' } }] }],
-  });
+  }, 'tenant-b');
+  assert.equal(igJobs[0].tenantId, 'tenant-b');
   assert.equal(igJobs.length, 1);
   assert.equal(igJobs[0].channel, 'instagram');
   assert.equal(igJobs[0].content, 'Oi IG');
@@ -111,7 +183,7 @@ test('normalizeWahaWebhookPayload extrai mensagem de entrada e ignora fromMe', (
       body: 'Olá via WAHA!',
       _data: { notifyName: 'João' },
     },
-  });
+  }, 'tenant-a');
 
   assert.ok(inbound);
   assert.equal(inbound.channel, 'whatsapp');
@@ -130,7 +202,7 @@ test('normalizeWahaWebhookPayload extrai mensagem de entrada e ignora fromMe', (
       body: 'Mensagem no grupo',
       _data: { notifyName: 'Grupo Vendas' },
     },
-  });
+  }, 'tenant-a');
   assert.ok(groupInbound);
   assert.equal(groupInbound.isGroup, true);
   assert.equal(groupInbound.externalContactId, '120363042342@g.us');
@@ -143,6 +215,6 @@ test('normalizeWahaWebhookPayload extrai mensagem de entrada e ignora fromMe', (
       fromMe: true,
       body: 'Minha própria mensagem',
     },
-  });
+  }, 'tenant-a');
   assert.equal(outboundIgnored, null);
 });

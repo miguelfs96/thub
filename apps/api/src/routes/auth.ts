@@ -5,8 +5,8 @@ import { query } from '@omnihub/db';
 import type { UserRole } from '@omnihub/shared';
 
 const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
+  email: z.string('Valor deve ser texto').email(),
+  password: z.string('Valor deve ser texto').min(1),
 });
 
 export async function authRoutes(app: FastifyInstance) {
@@ -14,6 +14,11 @@ export async function authRoutes(app: FastifyInstance) {
     const parsed = loginSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.code(400).send({ error: 'Credenciais inválidas.', details: parsed.error.flatten() });
+    }
+
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      return reply.code(404).send({ error: 'Empresa não encontrada ou não configurada.' });
     }
 
     const { email, password } = parsed.data;
@@ -41,6 +46,7 @@ export async function authRoutes(app: FastifyInstance) {
 
     const payload = {
       id: user.id,
+      tenantId,
       email: user.email,
       name: user.name,
       role: user.role,
