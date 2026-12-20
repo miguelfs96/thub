@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { query } from '@omnihub/db';
+import { query, resolveChannelAccount } from '@omnihub/db';
 import type { InboxEventJob } from '@omnihub/shared';
+import { getInboxQueue } from '../lib/queues.js';
 
 let activeWhatsappProvider: 'waha' | 'meta_cloud' =
   process.env.WHATSAPP_PROVIDER === 'meta_cloud' ? 'meta_cloud' : 'waha';
@@ -303,9 +304,40 @@ export async function whatsappRoutes(app: FastifyInstance) {
     }
   });
 
-  // Desabilitado até a sessão WAHA estar associada a um tenant no plano de controle.
-  app.post('/webhooks/waha', async (_request, reply) => {
-    return reply.code(503).send({ error: 'Webhook WAHA indisponível até configurar a sessão para uma empresa.' });
+  // Resolve a empresa dona da sessão WAHA no plano de controle; falha fechado se não estiver vinculada.
+  app.post('/webhooks/waha', async (request, reply) => {
+    const body = request.body as { session?: string; event?: string } | null;
+    const session = typeof body?.session === 'string' && body.session.trim() ? body.session.trim() : '';
+    if (!session) {
+      return reply.code(400).send({ error: 'Sessão WAHA ausente no webhook.' });
+    }
+
+    let account;
+    try {
+      account = await resolveChannelAccount('waha', session);
+    } catch (error) {
+      request.log.error({ err: error, session }, 'failed to resolve WAHA channel account');
+      return reply.code(503).send({ error: 'Plano de controle indisponível.' });
+    }
+
+    if (!account || !account.is_active) {
+      return reply.code(404).send({ error: 'Sessão WAHA não vinculada a uma empresa ativa.' });
+    }
+    if (account.tenant_status !== 'active') {
+      return reply.code(403).send({ error: 'Empresa suspensa ou inativa.' });
+    }
+
+    const job = normalizeWahaWebhookPayload(body, account.tenant_id);
+    if (!job) {
+      return reply.code(202).send({ accepted: true, ignored: true });
+    }
+
+    await getInboxQueue().add('waha-inbound', job, {
+      jobId: job.externalMessageId ? `waha:${account.tenant_id}:${job.externalMessageId}` : undefined,
+      removeOnComplete: 500,
+      removeOnFail: 1000,
+    });
+    return reply.code(202).send({ accepted: true, ignored: false });
   });
 
 }

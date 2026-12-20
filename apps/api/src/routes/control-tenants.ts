@@ -623,6 +623,68 @@ export async function controlTenantRoutes(
     return { deleted: true };
   });
 
+  // --- Channel Account Bindings (WAHA / Meta / Instagram / Messenger) ---
+  const addChannelSchema = z.object({
+    channel: z.enum(['whatsapp', 'instagram', 'messenger']),
+    provider: z.enum(['waha', 'meta_cloud', 'instagram_graph', 'messenger_graph']),
+    externalAccountId: z.string().min(1).max(120),
+    displayName: z.string().max(120).optional(),
+  });
+
+  app.get('/control/tenants/:id/channels', async (request, reply) => {
+    const actor = await authenticatePlatform(request, reply);
+    if (!actor) return;
+    const { id } = request.params as { id: string };
+    const { rows } = await getControlPool().query(
+      `SELECT id, tenant_id, channel, provider, external_account_id, display_name, is_active, created_at, updated_at
+       FROM channel_accounts WHERE tenant_id = $1 ORDER BY created_at ASC`,
+      [id]
+    );
+    return { channels: rows };
+  });
+
+  app.post('/control/tenants/:id/channels', async (request, reply) => {
+    const actor = await authenticatePlatform(request, reply, ['OWNER', 'ADMIN']);
+    if (!actor) return;
+    const { id } = request.params as { id: string };
+    const parsed = addChannelSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'Dados inválidos.', details: parsed.error.flatten() });
+    try {
+      const { rows } = await getControlPool().query(
+        `INSERT INTO channel_accounts (tenant_id, channel, provider, external_account_id, display_name, is_active)
+         VALUES ($1, $2, $3, $4, $5, TRUE)
+         RETURNING id, tenant_id, channel, provider, external_account_id, display_name, is_active, created_at`,
+        [id, parsed.data.channel, parsed.data.provider, parsed.data.externalAccountId.trim(), parsed.data.displayName?.trim() ?? null]
+      );
+      await writeAuditEvent(actor, 'tenant.channel.added', {
+        tenantId: id,
+        metadata: { channel: parsed.data.channel, provider: parsed.data.provider, externalAccountId: parsed.data.externalAccountId.trim() },
+      });
+      return reply.code(201).send({ channel: rows[0] });
+    } catch (error) {
+      if ((error as { code?: string }).code === '23505') {
+        return reply.code(409).send({ error: 'Esta sessão/conta de canal já está vinculada a outra empresa.' });
+      }
+      throw error;
+    }
+  });
+
+  app.delete('/control/tenants/:id/channels/:channelId', async (request, reply) => {
+    const actor = await authenticatePlatform(request, reply, ['OWNER', 'ADMIN']);
+    if (!actor) return;
+    const { id, channelId } = request.params as { id: string; channelId: string };
+    const { rows } = await getControlPool().query(
+      `DELETE FROM channel_accounts WHERE id = $1 AND tenant_id = $2 RETURNING provider, external_account_id`,
+      [channelId, id]
+    );
+    if (!rows[0]) return reply.code(404).send({ error: 'Conta de canal não encontrada.' });
+    await writeAuditEvent(actor, 'tenant.channel.removed', {
+      tenantId: id,
+      metadata: { provider: rows[0].provider, externalAccountId: rows[0].external_account_id },
+    });
+    return { deleted: true };
+  });
+
   // --- Platform Admins ---
   app.get('/control/admins', async (request, reply) => {
     const actor = await authenticatePlatform(request, reply, ['OWNER', 'ADMIN']);

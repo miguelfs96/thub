@@ -263,3 +263,14 @@ test('rotas /control rejeitam JWT operacional de tenant (escopo separado)', asyn
   assert.equal(res.statusCode, 403);
   await app.close();
 });
+
+test('POST /webhooks/waha rejeita payload sem session (fail-closed)', async () => {
+  const app = await buildApp({ logger: false });
+  const res = await app.inject({
+    method: 'POST',
+    url: '/webhooks/waha',
+    payload: { event: 'message', payload: { body: 'Oi' } },
+  });
+  assert.equal(res.statusCode, 400);
+  await app.close();
+});

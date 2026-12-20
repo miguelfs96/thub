@@ -51,6 +51,36 @@ export async function resolveTenantByHost(hostInput: string): Promise<TenantReco
   return rows[0] ?? null;
 }
 
+export interface ChannelAccountRecord {
+  id: string;
+  tenant_id: string;
+  tenant_status: TenantStatus;
+  channel: 'whatsapp' | 'instagram' | 'messenger';
+  provider: 'waha' | 'meta_cloud' | 'instagram_graph' | 'messenger_graph';
+  external_account_id: string;
+  webhook_secret_hash: string | null;
+  is_active: boolean;
+}
+
+/** Resolve the owning tenant for an inbound webhook channel account/session. Never trust payload tenantId. */
+export async function resolveChannelAccount(
+  provider: ChannelAccountRecord['provider'],
+  externalAccountIdInput: string
+): Promise<ChannelAccountRecord | null> {
+  const externalAccountId = externalAccountIdInput.trim();
+  if (!externalAccountId) return null;
+  const { rows } = await getControlPool().query<ChannelAccountRecord>(
+    `SELECT ca.id, ca.tenant_id, t.status AS tenant_status, ca.channel, ca.provider,
+            ca.external_account_id, ca.webhook_secret_hash, ca.is_active
+     FROM channel_accounts ca
+     JOIN tenants t ON t.id = ca.tenant_id
+     WHERE ca.provider = $1 AND ca.external_account_id = $2
+     LIMIT 1`,
+    [provider, externalAccountId]
+  );
+  return rows[0] ?? null;
+}
+
 /** Local development resolver. Production should inject a secret-manager-backed resolver. */
 export function resolveLocalTenantDatabase(tenantId: string, secretRef: string, status: TenantStatus = 'active'): TenantContext {
   if (!/^[A-Z0-9_]{1,64}$/.test(secretRef)) throw new Error('Referência local de segredo inválida.');

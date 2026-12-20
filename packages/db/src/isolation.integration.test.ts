@@ -6,6 +6,7 @@ import {
   query,
   resolveTenantByHost,
   resolveTenantBySlug,
+  resolveChannelAccount,
   runControlMigrations,
   runMigrations,
   runWithTenant,
@@ -39,6 +40,7 @@ test('Postgres isolation & migrations integration suite', { skip: !INTEGRATION_E
     const first = await runControlMigrations();
     assert.ok(first.includes('007_tenant_control_plane.sql'));
     assert.ok(first.includes('control_010_platform_admin.sql'));
+    assert.ok(first.includes('control_011_channel_accounts.sql'));
     const second = await runControlMigrations();
     assert.deepEqual(second, []);
 
@@ -163,5 +165,32 @@ test('Postgres isolation & migrations integration suite', { skip: !INTEGRATION_E
       return rows.map((r) => r.name);
     });
     assert.deepEqual(seenByB, ['Dono Restaurante B']);
+  });
+
+  await t.test('channel_accounts enforces unique provider+account across tenants and resolves accurately', async () => {
+    const pool = getControlPool();
+    await pool.query(
+      `INSERT INTO channel_accounts (tenant_id, channel, provider, external_account_id, display_name)
+       VALUES ($1, 'whatsapp', 'waha', 'default', 'WAHA Barbearia A')
+       ON CONFLICT (provider, external_account_id) DO NOTHING`,
+      [TENANT_A_ID]
+    );
+
+    await assert.rejects(
+      () =>
+        pool.query(
+          `INSERT INTO channel_accounts (tenant_id, channel, provider, external_account_id, display_name)
+           VALUES ($1, 'whatsapp', 'waha', 'default', 'Conflito B')`,
+          [TENANT_B_ID]
+        ),
+      /duplicate key|23505/i
+    );
+
+    const resolved = await resolveChannelAccount('waha', 'default');
+    assert.equal(resolved?.tenant_id, TENANT_A_ID);
+    assert.equal(resolved?.tenant_status, 'active');
+
+    const missing = await resolveChannelAccount('waha', 'sessao-inexistente');
+    assert.equal(missing, null);
   });
 });
