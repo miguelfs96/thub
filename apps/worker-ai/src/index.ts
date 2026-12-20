@@ -13,6 +13,7 @@ import {
 import { createLanguageModel } from './providers.js';
 import { searchAgentKnowledge } from './rag.js';
 import { buildAgentTools } from './tools.js';
+import { normalizeAiPacing, splitMessageIntoChunks } from './pacing.js';
 
 const redisUrl = process.env.REDIS_URL ?? 'redis://localhost:6379';
 const connection = new Redis(redisUrl, { maxRetriesPerRequest: null });
@@ -239,39 +240,74 @@ const worker = new Worker<AiExecutionJob>(
       ]
     );
 
-    // 7. Se não abriu caso de pausa, envia resposta da IA ao cliente
+    // 7. Se não abriu caso de pausa, envia resposta da IA ao cliente (com delay e divisão natural em blocos)
     const replyText = result.text?.trim();
     if (!caseOpened && replyText) {
-      const { rows: saved } = await query<{ id: string }>(
-        `INSERT INTO messages (conversation_id, sender_type, sender_agent_id, content)
-         VALUES ($1, 'ai', $2, $3)
-         RETURNING id`,
-        [conversationId, agent.id, replyText]
+      const { rows: pacingRows } = await query<{ value_json: Record<string, unknown> }>(
+        "SELECT value_json FROM system_settings WHERE key = 'ai_control' LIMIT 1"
       );
+      const pacing = normalizeAiPacing(pacingRows[0]?.value_json);
 
-      await query(
-        'UPDATE conversations SET last_message_at = NOW(), updated_at = NOW() WHERE id = $1',
-        [conversationId]
-      );
+      // Pausa inicial para parecer natural (e revalida se um humano assumiu durante a espera)
+      if (pacing.responseDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, pacing.responseDelayMs));
+        const { rows: recheck } = await query<{ status: string }>(
+          'SELECT status FROM conversations WHERE id = $1 LIMIT 1',
+          [conversationId]
+        );
+        if (!recheck[0] || recheck[0].status !== 'ai_active') {
+          console.log(`[worker-ai] Envio cancelado após espera: conversa ${conversationId} em status=${recheck[0]?.status}`);
+          return;
+        }
+      }
 
-      await outboundQueue.add('ai-reply', {
-        tenantId: job.data.tenantId,
-        messageId: saved[0].id,
-        conversationId,
-        channel: conv.channel,
-        recipientExternalId: conv.external_id,
-        content: replyText,
-      });
+      const chunks = pacing.splitMessages
+        ? splitMessageIntoChunks(replyText, pacing.maxChunkChars, pacing.maxChunks)
+        : [replyText];
 
-      await publisher.publish(
-        tenantRealtimeChannel(job.data.tenantId),
-        JSON.stringify({
-          type: 'message.created',
-          conversationId,
-          payload: { messageId: saved[0].id, senderType: 'ai' },
-          timestamp: new Date().toISOString(),
-        })
-      );
+      for (let i = 0; i < chunks.length; i++) {
+        const chunkText = chunks[i];
+        const { rows: saved } = await query<{ id: string }>(
+          `INSERT INTO messages (conversation_id, sender_type, sender_agent_id, content, metadata_json)
+           VALUES ($1, 'ai', $2, $3, $4::jsonb)
+           RETURNING id`,
+          [
+            conversationId,
+            agent.id,
+            chunkText,
+            JSON.stringify({ chunk_index: i + 1, chunk_total: chunks.length }),
+          ]
+        );
+
+        await query(
+          'UPDATE conversations SET last_message_at = NOW(), updated_at = NOW() WHERE id = $1',
+          [conversationId]
+        );
+
+        const chunkDelay = i * pacing.chunkDelayMs;
+        await outboundQueue.add(
+          'ai-reply',
+          {
+            tenantId: job.data.tenantId,
+            messageId: saved[0].id,
+            conversationId,
+            channel: conv.channel,
+            recipientExternalId: conv.external_id,
+            content: chunkText,
+          },
+          chunkDelay > 0 ? { delay: chunkDelay } : undefined
+        );
+
+        await publisher.publish(
+          tenantRealtimeChannel(job.data.tenantId),
+          JSON.stringify({
+            type: 'message.created',
+            conversationId,
+            payload: { messageId: saved[0].id, senderType: 'ai', chunkIndex: i + 1, chunkTotal: chunks.length },
+            timestamp: new Date().toISOString(),
+          })
+        );
+      }
     }
   }),
   { connection, concurrency: 5 }

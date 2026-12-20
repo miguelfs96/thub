@@ -5,41 +5,66 @@ import { query } from '@omnihub/db';
 const aiControlSchema = z.object({
   reply_personal: z.boolean('Valor deve ser booleano').optional(),
   reply_groups: z.boolean('Valor deve ser booleano').optional(),
+  response_delay_ms: z.number().int().min(0).max(30_000).optional(),
+  split_messages: z.boolean().optional(),
+  max_chunk_chars: z.number().int().min(100).max(2000).optional(),
+  chunk_delay_ms: z.number().int().min(0).max(10_000).optional(),
+  max_chunks: z.number().int().min(1).max(8).optional(),
+  typing_simulation: z.boolean().optional(),
 });
+
+interface AiControlSettings {
+  reply_personal?: boolean;
+  reply_groups?: boolean;
+  response_delay_ms?: number;
+  split_messages?: boolean;
+  max_chunk_chars?: number;
+  chunk_delay_ms?: number;
+  max_chunks?: number;
+  typing_simulation?: boolean;
+}
+
+function normalizeSettings(raw?: AiControlSettings) {
+  return {
+    reply_personal: raw?.reply_personal !== false,
+    reply_groups: Boolean(raw?.reply_groups),
+    response_delay_ms: typeof raw?.response_delay_ms === 'number' ? raw.response_delay_ms : 1500,
+    split_messages: typeof raw?.split_messages === 'boolean' ? raw.split_messages : true,
+    max_chunk_chars: typeof raw?.max_chunk_chars === 'number' ? raw.max_chunk_chars : 400,
+    chunk_delay_ms: typeof raw?.chunk_delay_ms === 'number' ? raw.chunk_delay_ms : 1200,
+    max_chunks: typeof raw?.max_chunks === 'number' ? raw.max_chunks : 4,
+    typing_simulation: typeof raw?.typing_simulation === 'boolean' ? raw.typing_simulation : true,
+  };
+}
 
 export async function settingsRoutes(app: FastifyInstance) {
   app.get('/settings/ai-control', { preHandler: [app.authenticate] }, async () => {
-    const { rows } = await query<{
-      value_json: { reply_personal?: boolean; reply_groups?: boolean };
-    }>("SELECT value_json FROM system_settings WHERE key = 'ai_control' LIMIT 1");
-
-    const val = rows[0]?.value_json ?? { reply_personal: true, reply_groups: false };
-    return {
-      reply_personal: val.reply_personal !== false,
-      reply_groups: Boolean(val.reply_groups),
-    };
+    const { rows } = await query<{ value_json: AiControlSettings }>(
+      "SELECT value_json FROM system_settings WHERE key = 'ai_control' LIMIT 1"
+    );
+    return normalizeSettings(rows[0]?.value_json);
   });
 
   app.patch('/settings/ai-control', { preHandler: [app.authenticate] }, async (request, reply) => {
     const parsed = aiControlSchema.safeParse(request.body);
     if (!parsed.success) {
-      return reply.code(400).send({ error: 'Configuração inválida.' });
+      return reply.code(400).send({ error: 'Configuração inválida.', details: parsed.error.flatten() });
     }
 
-    const { rows: currentRows } = await query<{
-      value_json: { reply_personal?: boolean; reply_groups?: boolean };
-    }>("SELECT value_json FROM system_settings WHERE key = 'ai_control' LIMIT 1");
+    const { rows: currentRows } = await query<{ value_json: AiControlSettings }>(
+      "SELECT value_json FROM system_settings WHERE key = 'ai_control' LIMIT 1"
+    );
 
-    const current = currentRows[0]?.value_json ?? { reply_personal: true, reply_groups: false };
+    const current = normalizeSettings(currentRows[0]?.value_json);
     const next = {
-      reply_personal:
-        parsed.data.reply_personal !== undefined
-          ? parsed.data.reply_personal
-          : current.reply_personal !== false,
-      reply_groups:
-        parsed.data.reply_groups !== undefined
-          ? parsed.data.reply_groups
-          : Boolean(current.reply_groups),
+      reply_personal: parsed.data.reply_personal ?? current.reply_personal,
+      reply_groups: parsed.data.reply_groups ?? current.reply_groups,
+      response_delay_ms: parsed.data.response_delay_ms ?? current.response_delay_ms,
+      split_messages: parsed.data.split_messages ?? current.split_messages,
+      max_chunk_chars: parsed.data.max_chunk_chars ?? current.max_chunk_chars,
+      chunk_delay_ms: parsed.data.chunk_delay_ms ?? current.chunk_delay_ms,
+      max_chunks: parsed.data.max_chunks ?? current.max_chunks,
+      typing_simulation: parsed.data.typing_simulation ?? current.typing_simulation,
     };
 
     await query(
