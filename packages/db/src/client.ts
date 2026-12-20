@@ -2,29 +2,38 @@ import pg from 'pg';
 
 const { Pool } = pg;
 
-let pool: pg.Pool | null = null;
+import { getTenantContext, getTenantPool } from './tenant.js';
 
-export function getPool(): pg.Pool {
-  if (!pool) {
-    const connectionString =
-      process.env.DATABASE_URL ??
-      'postgresql://omnihub:omnihub_secret_pass@localhost:5432/omnihub_db';
+let controlPool: pg.Pool | null = null;
 
-    pool = new Pool({
+/** Control-plane pool. Operational route/worker code must use the tenant pool. */
+export function getControlPool(): pg.Pool {
+  if (!controlPool) {
+    const connectionString = process.env.CONTROL_DATABASE_URL;
+    if (!connectionString) {
+      throw new Error('CONTROL_DATABASE_URL obrigatório para o plano de controle.');
+    }
+    controlPool = new Pool({
       connectionString,
-      max: Number(process.env.PG_POOL_MAX ?? 20),
+      max: Number(process.env.PG_CONTROL_POOL_MAX ?? 5),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
     });
   }
-  return pool;
+  return controlPool;
+}
+
+/** @deprecated Use getTenantPool() or getControlPool() explicitly. */
+export function getPool(): pg.Pool {
+  getTenantContext();
+  return getTenantPool();
 }
 
 export async function query<T extends pg.QueryResultRow = pg.QueryResultRow>(
   text: string,
   params?: unknown[]
 ): Promise<pg.QueryResult<T>> {
-  return getPool().query<T>(text, params);
+  return getTenantPool().query<T>(text, params);
 }
 
 export async function withTransaction<T>(
@@ -45,8 +54,10 @@ export async function withTransaction<T>(
 }
 
 export async function closePool(): Promise<void> {
-  if (pool) {
-    await pool.end();
-    pool = null;
+  if (controlPool) {
+    await controlPool.end();
+    controlPool = null;
   }
+  const { closeTenantPools } = await import('./tenant.js');
+  await closeTenantPools();
 }

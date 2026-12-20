@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "migrate": "tsx src/migrate.ts",
     "seed": "tsx src/seed.ts",
-    "test": "node --test dist/crypto.test.js"
+    "test": "node --test dist/crypto.test.js dist/tenant.test.js dist/tenant-resolver.test.js"
   },
   "dependencies": {
     "@omnihub/shared": "*",

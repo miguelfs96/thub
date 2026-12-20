@@ -48,7 +48,13 @@ export const QUEUE_NAMES = {
 
 export const REALTIME_CHANNEL = 'omnihub:realtime';
 
+export function tenantRealtimeChannel(tenantId: string): string {
+  if (!tenantId || !/^[a-zA-Z0-9_-]{1,128}$/.test(tenantId)) throw new Error('tenantId inválido para realtime.');
+  return `${REALTIME_CHANNEL}:${tenantId}`;
+}
+
 export interface InboxEventJob {
+  tenantId: string;
   channel: ChannelType;
   externalContactId: string;
   contactName?: string;
@@ -66,6 +72,7 @@ export interface InboxEventJob {
 }
 
 export interface AiExecutionJob {
+  tenantId: string;
   conversationId: string;
   agentId: string;
   triggerMessageId?: string;
@@ -73,6 +80,7 @@ export interface AiExecutionJob {
 }
 
 export interface FollowupJob {
+  tenantId: string;
   executionId: string;
   conversationId: string;
   ruleId: string;
@@ -80,6 +88,7 @@ export interface FollowupJob {
 }
 
 export interface OutboundMessageJob {
+  tenantId: string;
   messageId: string;
   conversationId: string;
   channel: ChannelType;
@@ -92,6 +101,7 @@ export interface OutboundMessageJob {
 }
 
 export interface RealtimeEvent {
+  tenantId: string;
   type:
     | 'message.created'
     | 'message.updated'
