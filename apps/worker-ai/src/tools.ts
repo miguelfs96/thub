@@ -198,7 +198,7 @@ export async function buildAgentTools(
   });
 
   // Tools adicionais vinculadas ao agente
-  // Tools nativas de agenda (sempre disponíveis em background: marcar, consultar, reagendar e cancelar)
+  // Tools nativas de agenda (sempre disponíveis em background: horários livres, consultar, marcar, reagendar e cancelar)
   const getConversationContactId = async (): Promise<string | null> => {
     const { rows } = await query<{ contact_id: string }>(
       'SELECT contact_id FROM conversations WHERE id = $1 LIMIT 1',
@@ -206,6 +206,62 @@ export async function buildAgentTools(
     );
     return rows[0]?.contact_id ?? null;
   };
+
+  tools.check_available_slots = tool({
+    description:
+      'Consulta os horários livres disponíveis na agenda para uma data específica (formato YYYY-MM-DD, fuso America/Sao_Paulo). SEMPRE use esta tool antes de informar disponibilidade ou oferecer horários ao cliente.',
+    inputSchema: z.object({
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use o formato YYYY-MM-DD').describe('Data para consultar (ex.: 2026-12-21)'),
+      duration_minutes: z.number().int().min(15).max(240).default(30).describe('Duração desejada em minutos (padrão 30)'),
+    }),
+    execute: async ({ date, duration_minutes }) => {
+      const startHour = 9;
+      const endHour = 18;
+      const stepMin = Math.max(15, duration_minutes);
+      const dayStartIso = `${date}T00:00:00-03:00`;
+      const dayEndIso = `${date}T23:59:59-03:00`;
+      const dayStart = new Date(dayStartIso);
+      const dayEnd = new Date(dayEndIso);
+      if (Number.isNaN(dayStart.getTime()) || Number.isNaN(dayEnd.getTime())) {
+        return { ok: false, error: 'Data inválida. Use YYYY-MM-DD.', free_slots: [] };
+      }
+
+      const { rows: booked } = await query<{ starts_at: string; ends_at: string }>(
+        `SELECT starts_at, ends_at FROM appointments
+         WHERE status IN ('scheduled', 'rescheduled')
+           AND starts_at < $2 AND ends_at > $1`,
+        [dayStart.toISOString(), dayEnd.toISOString()]
+      );
+      const bookedRanges = booked.map((b) => ({
+        start: new Date(b.starts_at).getTime(),
+        end: new Date(b.ends_at).getTime(),
+      }));
+
+      const nowMs = Date.now();
+      const freeSlots: Array<{ time: string; iso: string }> = [];
+      for (let totalMin = startHour * 60; totalMin + duration_minutes <= endHour * 60; totalMin += stepMin) {
+        const hh = String(Math.floor(totalMin / 60)).padStart(2, '0');
+        const mm = String(totalMin % 60).padStart(2, '0');
+        const slotIso = `${date}T${hh}:${mm}:00-03:00`;
+        const slotStart = new Date(slotIso).getTime();
+        const slotEnd = slotStart + duration_minutes * 60_000;
+        if (slotStart <= nowMs) continue;
+        const overlaps = bookedRanges.some((b) => b.start < slotEnd && b.end > slotStart);
+        if (!overlaps) {
+          freeSlots.push({ time: `${hh}:${mm}`, iso: slotIso });
+        }
+      }
+
+      return {
+        ok: true,
+        date,
+        timezone: 'America/Sao_Paulo',
+        business_hours: `${String(startHour).padStart(2, '0')}:00 às ${String(endHour).padStart(2, '0')}:00`,
+        duration_minutes,
+        free_slots: freeSlots,
+      };
+    },
+  });
 
   tools.list_contact_appointments = tool({
     description: 'Lista os agendamentos futuros (ativos ou reagendados) do contato atual.',

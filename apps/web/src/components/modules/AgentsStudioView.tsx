@@ -930,6 +930,7 @@ export function AgentsStudioView() {
           <ul className="mt-3.5 space-y-2 text-[12.5px] leading-relaxed text-[#43534B]">
             {[
               'Consultar o que a empresa atende na base de conhecimento (RAG)',
+              'Ver horários livres na agenda para qualquer data (check_available_slots)',
               'Ver os compromissos futuros marcados do cliente',
               'Verificar conflito de horário e marcar reunião ou atendimento',
               'Remarcar um compromisso para nova data e hora',

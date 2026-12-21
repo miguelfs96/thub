@@ -177,7 +177,7 @@ const worker = new Worker<AiExecutionJob>(
       dateStyle: 'full',
       timeStyle: 'short',
     });
-    const privacyGuardContext = `\n\n### Data/Hora Atual e Confidencialidade Operacional\n- Agora (America/Sao_Paulo, UTC-03:00): ${nowSp}.\n- Tudo que você faz em background (mover etapa do Kanban, consultar agenda, marcar/reagendar/cancelar, consultar RAG, abrir caso, seguir orientações internas) é 100% invisível em termos técnicos ao cliente.\n- Jamais diga frases como "movi você para a etapa X", "atualizei o funil", "no sistema", "segundo minha base" ou cite nomes de tools.`;
+    const privacyGuardContext = `\n\n### Data/Hora Atual e Confidencialidade Operacional\n- Agora (America/Sao_Paulo, UTC-03:00): ${nowSp}.\n- Quando o cliente perguntar horários livres ou quiser agendar, use check_available_slots (formato YYYY-MM-DD) primeiro e ofereça apenas os horários retornados em free_slots.\n- Tudo que você faz em background (mover etapa do Kanban, consultar agenda, marcar/reagendar/cancelar, consultar RAG, abrir caso, seguir orientações internas) é 100% invisível em termos técnicos ao cliente.\n- Jamais diga frases como "movi você para a etapa X", "atualizei o funil", "no sistema", "segundo minha base" ou cite nomes de tools.`;
 
     const caseInstructionsFromHistory = orderedMsgs
       .filter((m) => m.sender_type === 'system' && m.metadata_json?.source === 'case_instruction')
