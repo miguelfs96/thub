@@ -18,6 +18,7 @@ const SECTION_BY_MODULE: Record<ModuleId, string> = {
   'ai-cases': 'Atendimento',
   kanban: 'CRM & Vendas',
   contacts: 'CRM & Vendas',
+  catalog: 'CRM & Vendas',
   tasks: 'CRM & Vendas',
   'quick-replies': 'CRM & Vendas',
   agents: 'Configurações',

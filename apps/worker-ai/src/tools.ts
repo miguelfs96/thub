@@ -168,6 +168,105 @@ export async function executeMoveKanbanStage(
   return { ok: true, dealId, stage: stage.name, action };
 }
 
+export interface CatalogMatchRow {
+  id: string;
+  name: string;
+  category: string | null;
+  code: string | null;
+  description: string | null;
+  requirement_text: string | null;
+  turnaround_text: string | null;
+  modality: string | null;
+  home_service: boolean;
+  price_cents: number | null;
+  duration_minutes: number | null;
+  external_url: string | null;
+  tags_json: string[] | null;
+  attributes_json: Record<string, string> | null;
+}
+
+export async function searchCatalogItems(
+  rawQuery: string,
+  opts?: { homeServiceOnly?: boolean; limit?: number }
+): Promise<CatalogMatchRow[]> {
+  const limit = opts?.limit ?? 10;
+  const homeOnly = Boolean(opts?.homeServiceOnly);
+
+  const { rows } = await query<CatalogMatchRow>(
+    `SELECT id, name, category, code, description, requirement_text, turnaround_text,
+            modality, home_service, price_cents, duration_minutes, external_url,
+            tags_json, attributes_json
+     FROM catalog_items
+     WHERE is_active = TRUE
+       ${homeOnly ? 'AND home_service = TRUE' : ''}
+     ORDER BY name ASC
+     LIMIT 500`
+  );
+
+  if (rows.length === 0) return [];
+
+  const qNorm = normalizeStageToken(rawQuery || '');
+  const stopWords = new Set([
+    'qual',
+    'quais',
+    'como',
+    'para',
+    'precisa',
+    'fazer',
+    'fazem',
+    'voces',
+    'voce',
+    'tem',
+    'quero',
+    'gostaria',
+    'sobre',
+    'exame',
+    'exames',
+    'servico',
+    'servicos',
+    'valor',
+    'preco',
+    'prazo',
+    'jejum',
+    'casa',
+  ]);
+  const tokens = qNorm
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 3 && !stopWords.has(t));
+
+  if (tokens.length === 0) {
+    return rows.slice(0, limit);
+  }
+
+  const scored = rows
+    .map((item) => {
+      const nameNorm = normalizeStageToken(item.name);
+      const hayNorm = normalizeStageToken(
+        [
+          item.name,
+          item.category ?? '',
+          item.code ?? '',
+          item.description ?? '',
+          item.requirement_text ?? '',
+          item.modality ?? '',
+          Array.isArray(item.tags_json) ? item.tags_json.join(' ') : '',
+          item.attributes_json ? Object.values(item.attributes_json).join(' ') : '',
+        ].join(' ')
+      );
+
+      let score = 0;
+      if (qNorm && nameNorm.includes(qNorm)) score += 12;
+      for (const tk of tokens) {
+        if (nameNorm.includes(tk)) score += 5;
+        else if (hayNorm.includes(tk)) score += 2;
+      }
+      return { item, score };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  return scored.slice(0, limit).map((s) => s.item);
+}
 export async function buildAgentTools(
   ctx: ToolRuntimeContext
 ): Promise<Record<string, Tool>> {
@@ -549,11 +648,56 @@ export async function buildAgentTools(
     },
   });
 
+  tools.search_business_catalog = tool({
+    description:
+      'Consulta o catálogo oficial da empresa (serviços, exames, procedimentos, cardápio ou produtos) para obter preparo/jejum, prazo de entrega/duração, se atende em casa/modalidade, valor tabelado e link oficial.',
+    inputSchema: z.object({
+      query: z
+        .string()
+        .optional()
+        .describe('Termo(s) buscado(s) pelo cliente (ex.: Beta HCG, glicemia, corte, plano)'),
+      home_service_only: z
+        .boolean()
+        .optional()
+        .describe('Se true, filtra apenas itens disponíveis em casa / domiciliar / delivery'),
+    }),
+    execute: async ({ query: q, home_service_only }) => {
+      const matches = await searchCatalogItems(q ?? '', {
+        homeServiceOnly: home_service_only,
+        limit: 12,
+      });
+      return {
+        ok: true,
+        count: matches.length,
+        items: matches.map((m) => ({
+          name: m.name,
+          category: m.category,
+          code: m.code,
+          requirement: m.requirement_text,
+          turnaround: m.turnaround_text,
+          modality: m.modality,
+          home_service: m.home_service,
+          price_brl:
+            typeof m.price_cents === 'number'
+              ? (m.price_cents / 100).toLocaleString('pt-BR', {
+                  style: 'currency',
+                  currency: 'BRL',
+                })
+              : null,
+          duration_minutes: m.duration_minutes,
+          url: m.external_url,
+          attributes: m.attributes_json ?? {},
+        })),
+      };
+    },
+  });
+
   for (const t of dbTools) {
     if (
       t.name === 'pause_and_open_case' ||
       t.name === 'move_kanban_stage' ||
-      t.name === 'update_contact_info'
+      t.name === 'update_contact_info' ||
+      t.name === 'search_business_catalog'
     ) {
       continue;
     }

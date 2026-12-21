@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { buildApp } from './app.js';
 import { normalizeMetaWebhookPayload } from './routes/webhooks.js';
 import { normalizeWahaWebhookPayload } from './routes/whatsapp.js';
+import { parseBulkCatalogText } from './routes/catalog.js';
 import { controlTenantRoutes } from './routes/control-tenants.js';
 import { resolveRequestTenant } from './plugins/tenant.js';
 
@@ -300,4 +301,38 @@ test('rotas /contacts e DELETE /crm/stages/:id estão registradas e protegidas p
   assert.equal(unauthDeleteStage.statusCode, 401);
 
   await app.close();
+});
+
+test('parseBulkCatalogText extrai exames laboratoriais colados em links Markdown e listas com pipe', () => {
+  const pasted =
+    '[Beta HCG quantitativo Jejum: Não necessário No mesmo dia* Em casa](https://maxlabmd.com.br/exames/beta-hcg-quantitativo)' +
+    '[Citologia oncótica (preventivo) Jejum: Não necessário 7 a 10 dias úteis](https://maxlabmd.com.br/exames/citologia-oncotica-preventivo)' +
+    '[Colesterol total e frações Jejum: 12 horas (se solicitado) 1 dia útil Em casa](https://maxlabmd.com.br/exames/colesterol-total-e-fracoes)' +
+    '[Dengue NS1 e IgM/IgG Jejum: Não necessário No mesmo dia* Em casa](https://maxlabmd.com.br/exames/dengue-ns1-e-igm-igg)' +
+    '[Exame toxicológico de larga janela Jejum: Não necessário 5 a 10 dias úteis](https://maxlabmd.com.br/exames/exame-toxicologico-de-larga-janela)' +
+    '[Glicemia de jejum Jejum: 8 horas 1 dia útil Em casa](https://maxlabmd.com.br/exames/glicemia-de-jejum)';
+
+  const items = parseBulkCatalogText(pasted, 'Exames Laboratoriais');
+  assert.equal(items.length, 6);
+
+  assert.equal(items[0].name, 'Beta HCG quantitativo');
+  assert.equal(items[0].requirement_text, 'Jejum: Não necessário');
+  assert.equal(items[0].turnaround_text, 'No mesmo dia*');
+  assert.equal(items[0].home_service, true);
+  assert.equal(items[0].external_url, 'https://maxlabmd.com.br/exames/beta-hcg-quantitativo');
+
+  assert.equal(items[1].name, 'Citologia oncótica (preventivo)');
+  assert.equal(items[1].requirement_text, 'Jejum: Não necessário');
+  assert.equal(items[1].turnaround_text, '7 a 10 dias úteis');
+  assert.equal(items[1].home_service, false);
+
+  assert.equal(items[2].name, 'Colesterol total e frações');
+  assert.equal(items[2].requirement_text, 'Jejum: 12 horas (se solicitado)');
+  assert.equal(items[2].turnaround_text, '1 dia útil');
+  assert.equal(items[2].home_service, true);
+
+  assert.equal(items[5].name, 'Glicemia de jejum');
+  assert.equal(items[5].requirement_text, 'Jejum: 8 horas');
+  assert.equal(items[5].turnaround_text, '1 dia útil');
+  assert.equal(items[5].home_service, true);
 });

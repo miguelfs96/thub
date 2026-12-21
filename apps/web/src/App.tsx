@@ -16,6 +16,7 @@ import { TeamView } from './components/modules/TeamView';
 import { ChannelsView } from './components/modules/ChannelsView';
 import { KanbanView } from './components/modules/KanbanView';
 import { ContactsView } from './components/modules/ContactsView';
+import { CatalogView } from './components/modules/CatalogView';
 import { QuickRepliesView } from './components/modules/QuickRepliesView';
 import { TasksView } from './components/modules/TasksView';
 import {
@@ -218,6 +219,8 @@ export function App() {
             onNavigateToKanban={() => navigateTo('kanban')}
           />
         );
+      case 'catalog':
+        return <CatalogView globalSearch={globalSearch} />;
       case 'quick-replies':
         return <QuickRepliesView />;
       case 'tasks':

@@ -260,7 +260,8 @@ export function AgentsStudioView() {
       !activeAgent ||
       toolName === 'pause_and_open_case' ||
       toolName === 'move_kanban_stage' ||
-      toolName === 'update_contact_info'
+      toolName === 'update_contact_info' ||
+      toolName === 'search_business_catalog'
     ) {
       return;
     }
@@ -283,7 +284,12 @@ export function AgentsStudioView() {
   function handleCreateAgent() {
     const nativeTools = tools
       .filter((t) =>
-        ['pause_and_open_case', 'move_kanban_stage', 'update_contact_info'].includes(t.name)
+        [
+          'pause_and_open_case',
+          'move_kanban_stage',
+          'update_contact_info',
+          'search_business_catalog',
+        ].includes(t.name)
       )
       .map((t) => t.id);
     const defaultProvider = providers[0];
@@ -845,7 +851,8 @@ export function AgentsStudioView() {
                       const isLocked =
                         t.name === 'pause_and_open_case' ||
                         t.name === 'move_kanban_stage' ||
-                        t.name === 'update_contact_info';
+                        t.name === 'update_contact_info' ||
+                        t.name === 'search_business_catalog';
                       const active = isLocked || (activeAgent.tool_ids ?? []).includes(t.id);
                       return (
                         <label

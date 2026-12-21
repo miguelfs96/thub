@@ -19,6 +19,7 @@ import { whatsappRoutes } from './routes/whatsapp.js';
 import { dashboardRoutes } from './routes/dashboard.js';
 import { crmRoutes } from './routes/crm.js';
 import { contactRoutes } from './routes/contacts.js';
+import { catalogRoutes } from './routes/catalog.js';
 import { settingsRoutes } from './routes/settings.js';
 import { appointmentRoutes } from './routes/appointments.js';
 import { controlTenantRoutes, type TenantProvisioningAdapter } from './routes/control-tenants.js';
@@ -66,6 +67,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   await app.register(dashboardRoutes);
   await app.register(crmRoutes);
   await app.register(contactRoutes);
+  await app.register(catalogRoutes);
   await app.register(settingsRoutes);
   await app.register(appointmentRoutes);
   await app.register(controlTenantRoutes, { provisioningAdapter: options.tenantProvisioningAdapter });

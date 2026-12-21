@@ -13,6 +13,7 @@ import {
   QrCode,
   Kanban,
   BookUser,
+  PackageSearch,
   Calendar,
   Zap,
   Bell,
@@ -38,6 +39,7 @@ const ICONS: Record<ModuleId, React.ComponentType<{ className?: string }>> = {
   'ai-cases': AlertCircle,
   kanban: Kanban,
   contacts: BookUser,
+  catalog: PackageSearch,
   tasks: Calendar,
   'quick-replies': Zap,
   agents: Bot,
@@ -51,7 +53,7 @@ const ICONS: Record<ModuleId, React.ComponentType<{ className?: string }>> = {
 };
 
 const MENU_IDS: ModuleId[] = ['dashboard', 'inbox', 'ai-cases'];
-const CRM_IDS: ModuleId[] = ['kanban', 'contacts', 'tasks', 'quick-replies'];
+const CRM_IDS: ModuleId[] = ['kanban', 'contacts', 'catalog', 'tasks', 'quick-replies'];
 const STUDIO_IDS: ModuleId[] = [
   'agents',
   'routers',

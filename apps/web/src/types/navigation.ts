@@ -4,6 +4,7 @@ export type ModuleId =
   | 'ai-cases'
   | 'kanban'
   | 'contacts'
+  | 'catalog'
   | 'tasks'
   | 'quick-replies'
   | 'agents'
@@ -53,6 +54,13 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Contatos',
     breadcrumb: 'Base de Clientes',
     description: 'Gestão completa de clientes salvos automaticamente ou cadastrados manualmente.',
+  },
+  {
+    id: 'catalog',
+    label: 'Catálogo & Ramo',
+    breadcrumb: 'Multi-Ecossistema',
+    description:
+      'Configuração do ramo da empresa e catálogo estruturado (exames, serviços, cardápio ou produtos) para a IA.',
   },
   {
     id: 'tasks',

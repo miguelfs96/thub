@@ -107,6 +107,18 @@ const NATIVE_TOOLS = [
       },
     },
   },
+  {
+    name: 'search_business_catalog',
+    description:
+      'Consulta o catálogo oficial de serviços, exames, procedimentos ou produtos da empresa (incluindo preparo/jejum, prazos, modalidade/atendimento em casa, valores e links oficiais).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string' },
+        home_service_only: { type: 'boolean' },
+      },
+    },
+  },
 ] as const;
 
 export async function runSeed(): Promise<void> {
@@ -169,7 +181,8 @@ export async function runSeed(): Promise<void> {
       if (
         tool.name === 'pause_and_open_case' ||
         tool.name === 'move_kanban_stage' ||
-        tool.name === 'update_contact_info'
+        tool.name === 'update_contact_info' ||
+        tool.name === 'search_business_catalog'
       ) {
         coreToolIds.push(tRes.rows[0].id);
       }

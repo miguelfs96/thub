@@ -12,7 +12,7 @@ import {
 } from '@omnihub/shared';
 import { createLanguageModel } from './providers.js';
 import { searchAgentKnowledge } from './rag.js';
-import { buildAgentTools, executeMoveKanbanStage } from './tools.js';
+import { buildAgentTools, executeMoveKanbanStage, searchCatalogItems } from './tools.js';
 import { normalizeAiPacing, sanitizeCustomerReply, splitMessageIntoChunks } from './pacing.js';
 
 function normalizeToken(value: string): string {
@@ -137,8 +137,14 @@ const worker = new Worker<AiExecutionJob>(
       ? `\n\n### PRIORIDADE MÁXIMA — Orientação Oficial do Atendente Humano\nO responsável humano acabou de responder ao caso pausado com a seguinte orientação oficial:\n"${humanInstruction}"\n\nREGRAS OBRIGATÓRIAS:\n1. Responda DIRETAMENTE ao cliente agora usando esta informação de forma natural e clara.\n2. NÃO mencione que houve uma pausa interna ou "orientação humana".\n3. NÃO chame pause_and_open_case novamente para esta mesma dúvida — ela já foi esclarecida pelo humano acima.`
       : '';
 
-    // Contexto dinâmico do Funil Kanban CRM (garante que o card exista e carrega etapas + critérios)
-    const [{ rows: stageRows }, { rows: aiControlRows }] = await Promise.all([
+    // Contexto dinâmico do Funil Kanban CRM + Perfil de Ecossistema & Catálogo Oficial da Empresa
+    const [
+      { rows: stageRows },
+      { rows: aiControlRows },
+      { rows: businessProfileRows },
+      { rows: catalogCountRows },
+      matchedCatalogItems,
+    ] = await Promise.all([
       query<{
         id: string;
         name: string;
@@ -152,7 +158,55 @@ const worker = new Worker<AiExecutionJob>(
       query<{ value_json: Record<string, unknown> }>(
         "SELECT value_json FROM system_settings WHERE key = 'ai_control' LIMIT 1"
       ),
+      query<{ value_json: Record<string, string> }>(
+        "SELECT value_json FROM system_settings WHERE key = 'business_profile' LIMIT 1"
+      ).catch(() => ({ rows: [] as Array<{ value_json: Record<string, string> }> })),
+      query<{ total: number }>(
+        'SELECT COUNT(*)::int AS total FROM catalog_items WHERE is_active = TRUE'
+      ).catch(() => ({ rows: [{ total: 0 }] })),
+      searchCatalogItems(lastContactMsg, { limit: 8 }).catch(() => []),
     ]);
+
+    const bizProfile = businessProfileRows[0]?.value_json ?? {};
+    const catalogPluralLabel = bizProfile.catalog_label_plural || 'Serviços & Produtos';
+    const reqLabel = bizProfile.requirement_label || 'Requisitos / Preparo';
+    const turnLabel = bizProfile.turnaround_label || 'Prazo / Duração';
+    const modLabel = bizProfile.modality_label || 'Modalidade';
+    const homeLabel = bizProfile.home_service_label || 'Atendimento em casa';
+    const customReceptionGuidelines = bizProfile.custom_reception_guidelines?.trim() || '';
+    const totalCatalogCount = catalogCountRows[0]?.total ?? 0;
+
+    const catalogContext =
+      totalCatalogCount > 0 || customReceptionGuidelines
+        ? `\n\n### Perfil do Ecossistema & Catálogo Oficial (${catalogPluralLabel})
+${bizProfile.business_name ? `- Empresa: ${bizProfile.business_name}\n` : ''}- Itens ativos cadastrados no catálogo: ${totalCatalogCount} (use sempre a tool \`search_business_catalog\` para consultar ${catalogPluralLabel.toLowerCase()}, ${reqLabel.toLowerCase()}, ${turnLabel.toLowerCase()}, ${modLabel.toLowerCase()} e links oficiais).
+${customReceptionGuidelines ? `- Diretriz específica deste ramo: ${customReceptionGuidelines}\n` : ''}${
+            matchedCatalogItems.length > 0
+              ? `Itens do catálogo relacionados à mensagem atual:\n${matchedCatalogItems
+                  .map((item) => {
+                    const parts = [
+                      `**${item.name}**`,
+                      item.requirement_text ? `${reqLabel}: ${item.requirement_text}` : '',
+                      item.turnaround_text ? `${turnLabel}: ${item.turnaround_text}` : '',
+                      item.modality
+                        ? `${modLabel}: ${item.modality}`
+                        : item.home_service
+                          ? `${homeLabel}: Sim`
+                          : '',
+                      typeof item.price_cents === 'number'
+                        ? `Valor: ${(item.price_cents / 100).toLocaleString('pt-BR', {
+                            style: 'currency',
+                            currency: 'BRL',
+                          })}`
+                        : '',
+                      item.external_url ? `Link: ${item.external_url}` : '',
+                    ].filter(Boolean);
+                    return `- ${parts.join(' | ')}`;
+                  })
+                  .join('\n')}`
+              : ''
+          }`
+        : '';
 
     let currentDealStageId: string | null = null;
     let currentDealStageName: string | null = null;
@@ -212,7 +266,7 @@ const worker = new Worker<AiExecutionJob>(
 - Mesmo que você conheça uma possível solução no seu conhecimento geral, **NÃO explique como resolver**. Apenas acolha, confirme que entendeu o relato, faça no máximo perguntas curtas de triagem (ex.: nome, resumo do problema/solicitação ou preferência de horário) e direcione:
   1. Se o cliente quiser **marcar, remarcar ou consultar horário/reunião/atendimento**, use \`check_available_slots\` e \`schedule_appointment\` (ou \`reschedule_appointment\` / \`cancel_appointment\`).
   2. Se o cliente trouxer **um problema para resolver, suporte, análise, orçamento específico ou decisão humana** (e não houver orientação oficial humana prévia abaixo resolvendo este ponto), chame \`pause_and_open_case\` com um resumo claro do caso para a equipe assumir.
-  3. Só responda diretamente dúvidas institucionais simples que estejam explícitas na Base de Conhecimento (RAG) (ex.: endereço, horário de funcionamento, lista de serviços) ou que já tenham sido respondidas em **Orientação Oficial do Atendente Humano** abaixo.`
+  3. Só responda diretamente informações institucionais e dados oficiais cadastrados no **Catálogo Oficial (\`search_business_catalog\`)** ou na **Base de Conhecimento (RAG)** (ex.: preparo/jejum, prazo de entrega/resultado, se atende em casa/modalidade, valor tabelado, link oficial, endereço e horário de funcionamento) ou que já tenham sido respondidas em **Orientação Oficial do Atendente Humano** abaixo.`
       : '';
 
     const guardrailRules: string[] = [
@@ -304,6 +358,7 @@ REGRAS OBRIGATÓRIAS DE MOVIMENTAÇÃO DO KANBAN:
       kanbanContext,
       privacyGuardContext,
       guardrailsBlock,
+      catalogContext,
       ragContext,
       historyInstructionsContext,
       instructionContext,

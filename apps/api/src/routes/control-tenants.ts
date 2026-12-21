@@ -31,7 +31,15 @@ interface PlatformActor {
   viaOperatorToken: boolean;
 }
 
-const segmentProfileEnum = z.enum(['generic', 'barbershop', 'restaurant', 'clinic']);
+const segmentProfileEnum = z.enum([
+  'generic',
+  'laboratory',
+  'clinic',
+  'barbershop',
+  'restaurant',
+  'tech_services',
+  'retail',
+]);
 const platformRoleEnum = z.enum(['OWNER', 'ADMIN', 'SUPPORT']);
 const quotasSchema = z.object({
   maxUsers: z.number().int().min(1).max(1000).default(10),
