@@ -9,6 +9,9 @@ import {
   Wrench,
   AlertCircle,
   Loader2,
+  Clock,
+  Split,
+  Sparkles,
 } from 'lucide-react';
 import { apiFetch, getAuthToken } from '../../lib/api';
 
@@ -108,6 +111,25 @@ export function AgentsStudioView() {
   const [savedFeedback, setSavedFeedback] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Ritmo de resposta e divisão de mensagens (compartilhado via /settings/ai-control)
+  const [pacing, setPacing] = useState({
+    response_delay_ms: 1500,
+    split_messages: true,
+    max_chunk_chars: 400,
+    chunk_delay_ms: 1200,
+    max_chunks: 4,
+    typing_simulation: true,
+  });
+  const [savingPacing, setSavingPacing] = useState(false);
+  const [pacingSaved, setPacingSaved] = useState(false);
+
+  // Construtor rápido de instruções (preenche o System Prompt de forma estruturada)
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [instPersona, setInstPersona] = useState('');
+  const [instTone, setInstTone] = useState('Amigável, claro e objetivo (sem textos longos)');
+  const [instObjective, setInstObjective] = useState('');
+  const [instRules, setInstRules] = useState('');
+
   useEffect(() => {
     if (!getAuthToken()) {
       setLoading(false);
@@ -120,8 +142,16 @@ export function AgentsStudioView() {
       apiFetch<{ tools: ToolOption[] }>('/tools'),
       apiFetch<{ queues: QueueOption[] }>('/queues'),
       apiFetch<{ collections: CollectionOption[] }>('/knowledge/collections'),
+      apiFetch<{
+        response_delay_ms?: number;
+        split_messages?: boolean;
+        max_chunk_chars?: number;
+        chunk_delay_ms?: number;
+        max_chunks?: number;
+        typing_simulation?: boolean;
+      }>('/settings/ai-control').catch(() => null),
     ])
-      .then(([agRes, provRes, toolRes, queueRes, colRes]) => {
+      .then(([agRes, provRes, toolRes, queueRes, colRes, pacingRes]) => {
         const normalized = (agRes.agents ?? []).map(normalizeAgent);
         setAgents(normalized);
         if (normalized.length > 0) setSelectedId(normalized[0].id);
@@ -129,6 +159,16 @@ export function AgentsStudioView() {
         setTools(toolRes.tools ?? []);
         setQueues(queueRes.queues ?? []);
         setCollections(colRes.collections ?? []);
+        if (pacingRes) {
+          setPacing({
+            response_delay_ms: pacingRes.response_delay_ms ?? 1500,
+            split_messages: pacingRes.split_messages ?? true,
+            max_chunk_chars: pacingRes.max_chunk_chars ?? 400,
+            chunk_delay_ms: pacingRes.chunk_delay_ms ?? 1200,
+            max_chunks: pacingRes.max_chunks ?? 4,
+            typing_simulation: pacingRes.typing_simulation ?? true,
+          });
+        }
       })
       .catch((err) => {
         setErrorMsg(err instanceof Error ? err.message : 'Erro ao carregar dados do Studio.');
@@ -143,6 +183,37 @@ export function AgentsStudioView() {
     setAgents((prev) =>
       prev.map((a) => (a.id === activeAgent.id ? { ...a, ...patch } : a))
     );
+  }
+
+  async function handleSavePacing() {
+    setSavingPacing(true);
+    setErrorMsg(null);
+    try {
+      const updated = await apiFetch<typeof pacing>('/settings/ai-control', {
+        method: 'PATCH',
+        body: JSON.stringify(pacing),
+      });
+      setPacing((prev) => ({ ...prev, ...updated }));
+      setPacingSaved(true);
+      setTimeout(() => setPacingSaved(false), 2000);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erro ao salvar ritmo de resposta.');
+    } finally {
+      setSavingPacing(false);
+    }
+  }
+
+  function applyInstructionBuilder() {
+    if (!activeAgent) return;
+    const sections = [
+      instPersona.trim() ? `## Identidade / Persona\n${instPersona.trim()}` : '',
+      instTone.trim() ? `## Tom de Voz & Estilo\n${instTone.trim()}` : '',
+      instObjective.trim() ? `## Objetivo Principal (O que fazer)\n${instObjective.trim()}` : '',
+      instRules.trim() ? `## Regras e Limites (O que NÃO fazer)\n${instRules.trim()}` : '',
+      `## Formato das Respostas\n- Responda de forma natural, direta e humana.\n- Use frases curtas para facilitar a leitura no WhatsApp.`,
+    ].filter(Boolean);
+    updateActive({ system_prompt: sections.join('\n\n') });
+    setShowBuilder(false);
   }
 
   function toggleTool(toolId: string, toolName: string) {
@@ -483,17 +554,197 @@ export function AgentsStudioView() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[12px] font-semibold text-[#374151]">
-                  System Prompt (Identidade &amp; Missão) <span className="text-[#DC2626]">*</span>
+              {/* Ritmo de Resposta & Divisão de Mensagens */}
+              <div className="space-y-3 rounded-xl border border-[#DCE5E2] bg-[#F4F7F5] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-[12.5px] font-bold text-[#1F3028]">
+                    <Clock className="h-4 w-4 text-[#126B55]" />
+                    Ritmo de Resposta &amp; Mensagens Divididas
+                  </div>
+                  <button
+                    type="button"
+                    disabled={savingPacing}
+                    onClick={() => void handleSavePacing()}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#126B55] px-3 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#0E5644] disabled:opacity-60"
+                  >
+                    {savingPacing ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : pacingSaved ? (
+                      <Check className="h-3.5 w-3.5" />
+                    ) : (
+                      <Save className="h-3.5 w-3.5" />
+                    )}
+                    {pacingSaved ? 'Salvo!' : 'Salvar ritmo'}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <label className="block text-[11.5px] font-semibold text-[#34423D]">
+                      Tempo p/ responder (ms)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={30000}
+                      step={250}
+                      value={pacing.response_delay_ms}
+                      onChange={(e) => setPacing((p) => ({ ...p, response_delay_ms: Number(e.target.value) }))}
+                      className="mt-1 h-9 w-full rounded-lg border border-[#CDD8D3] bg-white px-2.5 text-[12.5px] text-[#111827] tabular-nums focus:border-[#126B55] focus:outline-none"
+                    />
+                    <span className="mt-0.5 block text-[10.5px] text-[#64746C]">
+                      {(pacing.response_delay_ms / 1000).toFixed(1)}s antes de enviar
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11.5px] font-semibold text-[#34423D]">
+                      Intervalo entre blocos (ms)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={10000}
+                      step={200}
+                      value={pacing.chunk_delay_ms}
+                      onChange={(e) => setPacing((p) => ({ ...p, chunk_delay_ms: Number(e.target.value) }))}
+                      className="mt-1 h-9 w-full rounded-lg border border-[#CDD8D3] bg-white px-2.5 text-[12.5px] text-[#111827] tabular-nums focus:border-[#126B55] focus:outline-none"
+                    />
+                    <span className="mt-0.5 block text-[10.5px] text-[#64746C]">
+                      {(pacing.chunk_delay_ms / 1000).toFixed(1)}s entre mensagens
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11.5px] font-semibold text-[#34423D]">
+                      Máx. caracteres / bloco
+                    </label>
+                    <input
+                      type="number"
+                      min={100}
+                      max={2000}
+                      step={50}
+                      value={pacing.max_chunk_chars}
+                      onChange={(e) => setPacing((p) => ({ ...p, max_chunk_chars: Number(e.target.value) }))}
+                      className="mt-1 h-9 w-full rounded-lg border border-[#CDD8D3] bg-white px-2.5 text-[12.5px] text-[#111827] tabular-nums focus:border-[#126B55] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11.5px] font-semibold text-[#34423D]">
+                      Máx. de blocos
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={8}
+                      value={pacing.max_chunks}
+                      onChange={(e) => setPacing((p) => ({ ...p, max_chunks: Number(e.target.value) }))}
+                      className="mt-1 h-9 w-full rounded-lg border border-[#CDD8D3] bg-white px-2.5 text-[12.5px] text-[#111827] tabular-nums focus:border-[#126B55] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <label className="inline-flex cursor-pointer items-center gap-2 text-[12px] font-medium text-[#1F3028]">
+                  <input
+                    type="checkbox"
+                    checked={pacing.split_messages}
+                    onChange={(e) => setPacing((p) => ({ ...p, split_messages: e.target.checked }))}
+                    className="h-4 w-4 rounded accent-[#126B55]"
+                  />
+                  <Split className="h-3.5 w-3.5 text-[#126B55]" />
+                  Dividir respostas longas automaticamente em mensagens menores
                 </label>
+              </div>
+
+              {/* Construtor rápido + System Prompt */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-[12px] font-semibold text-[#374151]">
+                    System Prompt (Identidade &amp; Missão) <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowBuilder((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#B8D6CB] bg-[#E9F3F0] px-2.5 py-1 text-[11.5px] font-semibold text-[#126B55] transition-colors hover:bg-[#D6EAE3]"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {showBuilder ? 'Fechar assistente' : 'Montar por campos'}
+                  </button>
+                </div>
+
+                {showBuilder && (
+                  <div className="space-y-3 rounded-xl border border-[#D6EAE3] bg-[#F4F7F5] p-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-[11.5px] font-semibold text-[#34423D]">
+                          Quem é o agente (Persona)
+                        </label>
+                        <input
+                          type="text"
+                          value={instPersona}
+                          onChange={(e) => setInstPersona(e.target.value)}
+                          placeholder="Ex.: Você é a Ana, atendente da Barbearia Silva."
+                          className="mt-1 h-9 w-full rounded-lg border border-[#CDD8D3] bg-white px-3 text-[12.5px] focus:border-[#126B55] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11.5px] font-semibold text-[#34423D]">
+                          Tom de voz e estilo
+                        </label>
+                        <input
+                          type="text"
+                          value={instTone}
+                          onChange={(e) => setInstTone(e.target.value)}
+                          placeholder="Ex.: Amigável, direto, sem textos longos."
+                          className="mt-1 h-9 w-full rounded-lg border border-[#CDD8D3] bg-white px-3 text-[12.5px] focus:border-[#126B55] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[11.5px] font-semibold text-[#34423D]">
+                        Objetivo principal (o que o agente deve fazer)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={instObjective}
+                        onChange={(e) => setInstObjective(e.target.value)}
+                        placeholder="Ex.: Tirar dúvidas de horários e serviços, confirmar agendamentos e coletar nome + data desejada."
+                        className="mt-1 w-full rounded-lg border border-[#CDD8D3] bg-white p-2.5 text-[12.5px] focus:border-[#126B55] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11.5px] font-semibold text-[#34423D]">
+                        Regras e restrições (o que NÃO fazer)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={instRules}
+                        onChange={(e) => setInstRules(e.target.value)}
+                        placeholder="Ex.: Nunca inventar preços ou descontos. Não prometer horário sem confirmar."
+                        className="mt-1 w-full rounded-lg border border-[#CDD8D3] bg-white p-2.5 text-[12.5px] focus:border-[#126B55] focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={applyInstructionBuilder}
+                        className="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-[#126B55] px-3.5 text-[12px] font-semibold text-white hover:bg-[#0E5644]"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        Aplicar no System Prompt
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <textarea
-                  rows={3}
+                  rows={5}
                   required
                   value={activeAgent.system_prompt}
                   onChange={(e) => updateActive({ system_prompt: e.target.value })}
                   placeholder="Descreva quem é o agente, o tom de voz e como ele deve conduzir o atendimento..."
-                  className="mt-1.5 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] p-3 text-[13px] text-[#111827] focus:border-[#126B55] focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-[#E5E7EB] bg-[#F6F8F7] p-3 text-[13px] text-[#111827] focus:border-[#126B55] focus:bg-white focus:outline-none"
                 />
               </div>
 
