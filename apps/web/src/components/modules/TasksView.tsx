@@ -313,20 +313,24 @@ export function TasksView() {
     if (!confirmDelete) return;
     const { kind, id } = confirmDelete;
     setConfirmDelete(null);
-    if (kind === 'type') {
-      const res = await apiFetch<{ types: AppointmentTypeItem[] }>(`/appointments/types/${id}`, {
-        method: 'DELETE',
-      });
-      setAppointmentTypes(res.types ?? []);
-      return;
-    }
-    if (id.startsWith('appt:')) {
-      await apiFetch(`/appointments/${id.slice(5)}`, { method: 'DELETE' });
+    try {
+      if (kind === 'type') {
+        const res = await apiFetch<{ types: AppointmentTypeItem[] }>(`/appointments/types/${id}`, {
+          method: 'DELETE',
+        });
+        setAppointmentTypes(res.types ?? []);
+        return;
+      }
+      if (id.startsWith('appt:')) {
+        await apiFetch(`/appointments/${id.slice(5)}`, { method: 'DELETE' });
+        setTasks((prev) => prev.filter((t) => t.id !== id));
+        return;
+      }
+      await apiFetch(`/crm/tasks/${id}`, { method: 'DELETE' });
       setTasks((prev) => prev.filter((t) => t.id !== id));
-      return;
+    } catch (err) {
+      setTypeError(err instanceof Error ? err.message : 'Erro ao excluir item.');
     }
-    await apiFetch(`/crm/tasks/${id}`, { method: 'DELETE' });
-    setTasks((prev) => prev.filter((t) => t.id !== id));
   }
 
   function startEditType(item: AppointmentTypeItem) {
