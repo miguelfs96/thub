@@ -72,14 +72,15 @@ const ENRICHED_DEALS_SELECT = `
          ct.notes AS contact_notes,
          ct.avatar_url AS contact_avatar_url,
          ct.channel AS contact_channel,
-         ct.tags_json AS contact_tags,
+         COALESCE(ct.tags_json, '[]'::jsonb) AS contact_tags,
          COALESCE(conv.status, conv_fallback.status) AS conversation_status,
          COALESCE(conv.last_customer_message_at, conv_fallback.last_customer_message_at) AS last_customer_message_at,
          COALESCE(conv.last_message_at, conv_fallback.last_message_at) AS last_message_at,
          (
            SELECT m.content
            FROM messages m
-           WHERE m.conversation_id = COALESCE(d.conversation_id, conv_fallback.id)
+           WHERE COALESCE(d.conversation_id, conv_fallback.id) IS NOT NULL
+             AND m.conversation_id = COALESCE(d.conversation_id, conv_fallback.id)
            ORDER BY m.created_at DESC
            LIMIT 1
          ) AS last_message_preview,

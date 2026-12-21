@@ -6,5 +6,10 @@ export { withTenantJob } from './worker-tenant.js';
 export type { TenantRecord, ChannelAccountRecord } from './control.js';
 export type { TenantContext, TenantStatus } from './tenant.js';
 export { encryptSecret, decryptSecret, maskSecret } from './crypto.js';
-export { runMigrations, runControlMigrations } from './migrate.js';
+export {
+  runMigrations,
+  runControlMigrations,
+  runStartupMigrations,
+  ensureTenantMigrated,
+} from './migrate.js';
 export { runSeed } from './seed.js';

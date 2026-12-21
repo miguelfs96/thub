@@ -48,7 +48,7 @@ const ENRICHED_CONTACT_SELECT = `
          conv_lat.status AS conversation_status,
          conv_lat.last_message_at,
          COALESCE(deals_lat.deals_count, 0)::int AS deals_count,
-         COALESCE(deals_lat.deals_value_cents, 0)::int AS deals_value_cents
+         COALESCE(deals_lat.deals_value_cents, 0)::float8 AS deals_value_cents
   FROM contacts ct
   LEFT JOIN LATERAL (
     SELECT c.id, c.status, c.last_message_at
@@ -59,7 +59,7 @@ const ENRICHED_CONTACT_SELECT = `
   ) conv_lat ON TRUE
   LEFT JOIN LATERAL (
     SELECT COUNT(*)::int AS deals_count,
-           COALESCE(SUM(d.value_cents), 0)::int AS deals_value_cents
+           COALESCE(SUM(d.value_cents), 0)::float8 AS deals_value_cents
     FROM crm_deals d
     WHERE d.contact_id = ct.id
   ) deals_lat ON TRUE

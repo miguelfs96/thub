@@ -104,8 +104,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   }
 
   if (!res.ok) {
-    const errBody = await res.json().catch(() => ({}));
-    const msg = (errBody as { error?: string }).error ?? `HTTP ${res.status}`;
+    const errBody = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      message?: string;
+    };
+    const msg =
+      errBody.error && errBody.error !== 'Internal Server Error'
+        ? errBody.error
+        : (errBody.message ?? errBody.error ?? `HTTP ${res.status}`);
     throw new Error(msg);
   }
   return res.json() as Promise<T>;

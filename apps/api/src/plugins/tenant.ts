@@ -1,6 +1,12 @@
 import fp from 'fastify-plugin';
 import type { FastifyRequest } from 'fastify';
-import { runWithTenant, resolveLocalTenantDatabase, resolveTenantByHost, resolveTenantBySlug } from '@omnihub/db';
+import {
+  ensureTenantMigrated,
+  runWithTenant,
+  resolveLocalTenantDatabase,
+  resolveTenantByHost,
+  resolveTenantBySlug,
+} from '@omnihub/db';
 import type { TenantContext, TenantStatus } from '@omnihub/db';
 
 export interface RequestTenant {
@@ -61,6 +67,14 @@ export const tenantPlugin = fp(async (app, options: { resolveTenant?: TenantReso
     }
     if (!request.tenant) return reply.code(404).send({ error: 'Empresa não encontrada ou não configurada.' });
     if (request.tenant.status !== 'active') return reply.code(403).send({ error: 'Empresa indisponível.' });
+    if (!options.resolveTenant && process.env.NODE_ENV !== 'test') {
+      try {
+        await ensureTenantMigrated(request.tenant.context);
+      } catch (error) {
+        request.log.error({ err: error, tenantId: request.tenant.id }, 'tenant schema migration failed');
+        return reply.code(503).send({ error: 'Falha ao atualizar estrutura do banco da empresa.' });
+      }
+    }
   });
 
   // Wrap route handlers so AsyncLocalStorage scope encloses the entire handler and its awaits.

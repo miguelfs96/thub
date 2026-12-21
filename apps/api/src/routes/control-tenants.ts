@@ -2,7 +2,14 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { getControlPool, normalizeTenantSlug } from '@omnihub/db';
+import {
+  getControlPool,
+  normalizeTenantSlug,
+  resolveLocalTenantDatabase,
+  runMigrations,
+  runSeed,
+  runWithTenant,
+} from '@omnihub/db';
 
 export interface TenantProvisioningAdapter {
   provision(input: {
@@ -554,14 +561,34 @@ export async function controlTenantRoutes(
     const actor = await authenticatePlatform(request, reply, ['OWNER', 'ADMIN']);
     if (!actor) return;
     const { id } = request.params as { id: string };
-    const { rows } = await getControlPool().query(
+    const { rows } = await getControlPool().query<{
+      id: string;
+      slug: string;
+      status: 'active';
+      database_secret_ref: string;
+    }>(
       `UPDATE tenants SET status = 'active', updated_at = NOW() WHERE id = $1 AND status IN ('provisioning', 'suspended')
-       RETURNING id, slug, status`,
+       RETURNING id, slug, status, database_secret_ref`,
       [id]
     );
     if (!rows[0]) return reply.code(404).send({ error: 'Empresa não encontrada ou já está ativa/excluída.' });
+
+    try {
+      const ctx = resolveLocalTenantDatabase(rows[0].id, rows[0].database_secret_ref, 'active');
+      await runWithTenant(ctx, async () => {
+        await runMigrations();
+        await runSeed();
+      });
+      await getControlPool().query(
+        `UPDATE tenants SET schema_version = 'current', updated_at = NOW() WHERE id = $1`,
+        [id]
+      );
+    } catch (err) {
+      request.log.warn({ err, tenantId: id }, 'Não foi possível rodar migrations na ativação do tenant');
+    }
+
     await writeAuditEvent(actor, 'tenant.activated', { tenantId: id });
-    return { tenant: rows[0] };
+    return { tenant: { id: rows[0].id, slug: rows[0].slug, status: rows[0].status } };
   });
 
   // --- Domains ---
