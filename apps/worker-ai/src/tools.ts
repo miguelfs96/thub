@@ -198,6 +198,170 @@ export async function buildAgentTools(
   });
 
   // Tools adicionais vinculadas ao agente
+  // Tools nativas de agenda (sempre disponíveis em background: marcar, consultar, reagendar e cancelar)
+  const getConversationContactId = async (): Promise<string | null> => {
+    const { rows } = await query<{ contact_id: string }>(
+      'SELECT contact_id FROM conversations WHERE id = $1 LIMIT 1',
+      [ctx.conversationId]
+    );
+    return rows[0]?.contact_id ?? null;
+  };
+
+  tools.list_contact_appointments = tool({
+    description: 'Lista os agendamentos futuros (ativos ou reagendados) do contato atual.',
+    inputSchema: z.object({}),
+    execute: async () => {
+      const contactId = await getConversationContactId();
+      if (!contactId) return { ok: false, appointments: [] };
+      const { rows } = await query<{
+        id: string; title: string; starts_at: string; ends_at: string; timezone: string; status: string; notes: string | null;
+      }>(
+        `SELECT id, title, starts_at, ends_at, timezone, status, notes
+         FROM appointments
+         WHERE contact_id = $1 AND status IN ('scheduled', 'rescheduled') AND ends_at >= NOW()
+         ORDER BY starts_at ASC
+         LIMIT 10`,
+        [contactId]
+      );
+      return { ok: true, appointments: rows };
+    },
+  });
+
+  tools.schedule_appointment = tool({
+    description:
+      'Marca uma nova reunião, reserva ou atendimento na agenda interna. Sempre confirme data, hora e assunto com o cliente antes de marcar. Use datas ISO 8601 com offset (ex.: 2026-12-21T14:00:00-03:00).',
+    inputSchema: z.object({
+      title: z.string().min(2).describe('Título/assunto da reunião ou serviço'),
+      starts_at: z.string().describe('Data e hora de início em ISO 8601 com offset (ex.: 2026-12-21T14:00:00-03:00)'),
+      duration_minutes: z.number().int().min(10).max(480).default(30).describe('Duração em minutos (padrão 30)'),
+      notes: z.string().optional().describe('Observações relevantes'),
+    }),
+    execute: async ({ title, starts_at, duration_minutes, notes }) => {
+      const start = new Date(starts_at);
+      if (Number.isNaN(start.getTime())) {
+        return { ok: false, error: 'Data/hora inválida. Use formato ISO 8601 com offset.' };
+      }
+      const end = new Date(start.getTime() + duration_minutes * 60_000);
+      const contactId = await getConversationContactId();
+
+      const conflict = await query<{ id: string; title: string; starts_at: string }>(
+        `SELECT id, title, starts_at FROM appointments
+         WHERE status IN ('scheduled', 'rescheduled')
+           AND starts_at < $2 AND ends_at > $1
+         LIMIT 1`,
+        [start.toISOString(), end.toISOString()]
+      );
+      if (conflict.rows[0]) {
+        return {
+          ok: false,
+          conflict: true,
+          error: 'Já existe um compromisso nesse horário. Sugira outro horário ao cliente.',
+        };
+      }
+
+      const { rows } = await query<{ id: string; starts_at: string; ends_at: string }>(
+        `INSERT INTO appointments (contact_id, conversation_id, title, starts_at, ends_at, notes, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, 'ai')
+         RETURNING id, starts_at, ends_at`,
+        [contactId, ctx.conversationId, title.trim(), start.toISOString(), end.toISOString(), notes?.trim() ?? null]
+      );
+      await ctx.publisher.publish(
+        tenantRealtimeChannel(ctx.tenantId),
+        JSON.stringify({
+          type: 'appointment.created',
+          conversationId: ctx.conversationId,
+          payload: { appointmentId: rows[0].id, title: title.trim(), startsAt: rows[0].starts_at },
+          timestamp: new Date().toISOString(),
+        })
+      );
+      return { ok: true, appointment: rows[0] };
+    },
+  });
+
+  tools.reschedule_appointment = tool({
+    description: 'Reagenda uma reunião ou atendimento existente do contato para nova data e hora.',
+    inputSchema: z.object({
+      appointment_id: z.string().optional().describe('ID do agendamento (opcional: usa o próximo ativo do contato)'),
+      new_starts_at: z.string().describe('Nova data e hora de início em ISO 8601 com offset'),
+      duration_minutes: z.number().int().min(10).max(480).default(30).describe('Duração em minutos'),
+      notes: z.string().optional(),
+    }),
+    execute: async ({ appointment_id, new_starts_at, duration_minutes, notes }) => {
+      const start = new Date(new_starts_at);
+      if (Number.isNaN(start.getTime())) {
+        return { ok: false, error: 'Nova data/hora inválida.' };
+      }
+      const end = new Date(start.getTime() + duration_minutes * 60_000);
+      const contactId = await getConversationContactId();
+      if (!contactId && !appointment_id) return { ok: false, error: 'Contato não identificado.' };
+
+      const target = appointment_id
+        ? await query<{ id: string }>(
+            `SELECT id FROM appointments WHERE id = $1 AND status IN ('scheduled', 'rescheduled') LIMIT 1`,
+            [appointment_id]
+          )
+        : await query<{ id: string }>(
+            `SELECT id FROM appointments WHERE contact_id = $1 AND status IN ('scheduled', 'rescheduled') ORDER BY starts_at ASC LIMIT 1`,
+            [contactId]
+          );
+      const id = target.rows[0]?.id;
+      if (!id) return { ok: false, error: 'Nenhum agendamento ativo encontrado para reagendar.' };
+
+      const conflict = await query<{ id: string }>(
+        `SELECT id FROM appointments
+         WHERE id <> $1 AND status IN ('scheduled', 'rescheduled')
+           AND starts_at < $3 AND ends_at > $2
+         LIMIT 1`,
+        [id, start.toISOString(), end.toISOString()]
+      );
+      if (conflict.rows[0]) {
+        return { ok: false, conflict: true, error: 'O novo horário já está ocupado. Sugira outro horário.' };
+      }
+
+      const { rows } = await query<{ id: string; starts_at: string; ends_at: string; status: string }>(
+        `UPDATE appointments
+         SET starts_at = $2, ends_at = $3, status = 'rescheduled', notes = COALESCE($4, notes), updated_at = NOW()
+         WHERE id = $1
+         RETURNING id, starts_at, ends_at, status`,
+        [id, start.toISOString(), end.toISOString(), notes?.trim() ?? null]
+      );
+      return { ok: true, appointment: rows[0] };
+    },
+  });
+
+  tools.cancel_appointment = tool({
+    description: 'Desmarca/cancela uma reunião ou atendimento existente do contato.',
+    inputSchema: z.object({
+      appointment_id: z.string().optional().describe('ID do agendamento (opcional: usa o próximo ativo do contato)'),
+      reason: z.string().optional().describe('Motivo do cancelamento'),
+    }),
+    execute: async ({ appointment_id, reason }) => {
+      const contactId = await getConversationContactId();
+      if (!contactId && !appointment_id) return { ok: false, error: 'Contato não identificado.' };
+
+      const target = appointment_id
+        ? await query<{ id: string }>(
+            `SELECT id FROM appointments WHERE id = $1 AND status IN ('scheduled', 'rescheduled') LIMIT 1`,
+            [appointment_id]
+          )
+        : await query<{ id: string }>(
+            `SELECT id FROM appointments WHERE contact_id = $1 AND status IN ('scheduled', 'rescheduled') ORDER BY starts_at ASC LIMIT 1`,
+            [contactId]
+          );
+      const id = target.rows[0]?.id;
+      if (!id) return { ok: false, error: 'Nenhum agendamento ativo encontrado para cancelar.' };
+
+      const { rows } = await query<{ id: string; status: string }>(
+        `UPDATE appointments
+         SET status = 'cancelled', cancel_reason = COALESCE($2, cancel_reason), updated_at = NOW()
+         WHERE id = $1
+         RETURNING id, status`,
+        [id, reason?.trim() ?? 'Cancelado pelo cliente']
+      );
+      return { ok: true, appointment: rows[0] };
+    },
+  });
+
   for (const t of dbTools) {
     if (t.name === 'pause_and_open_case') continue;
 

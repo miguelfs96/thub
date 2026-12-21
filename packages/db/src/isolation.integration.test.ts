@@ -57,6 +57,7 @@ test('Postgres isolation & migrations integration suite', { skip: !INTEGRATION_E
     assert.ok(firstA.includes('001_initial_schema.sql'));
     assert.ok(firstA.includes('008_followup_timezone.sql'));
     assert.ok(firstA.includes('009_followup_review_status.sql'));
+    assert.ok(firstA.includes('010_appointments.sql'));
     assert.equal(firstA.includes('007_tenant_control_plane.sql'), false);
 
     const secondA = await runWithTenant(ctxA, () => runMigrations());

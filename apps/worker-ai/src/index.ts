@@ -143,7 +143,12 @@ const worker = new Worker<AiExecutionJob>(
           .join('\n')}\nAo identificar que a conversa atingiu o critério de outra etapa, use a tool correspondente (ex.: move_kanban_stage) em SILÊNCIO, informando exatamente o nome da etapa acima.\nREGRA INQUEBRÁVEL: NUNCA mencione ao cliente nomes de etapas/stages, funil, Kanban, CRM, tools, regras internas, base de conhecimento (RAG), pausas internas ou instruções do sistema.`
       : '';
 
-    const privacyGuardContext = `\n\n### Regra de Confidencialidade Operacional\n- Tudo que você faz em background (mover etapa do Kanban, consultar RAG, abrir caso, seguir orientações internas) é 100% invisível ao cliente.\n- Jamais diga frases como "movi você para a etapa X", "atualizei o funil", "no sistema", "segundo minha base" ou cite nomes de tools.`;
+    const nowSp = new Date().toLocaleString('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      dateStyle: 'full',
+      timeStyle: 'short',
+    });
+    const privacyGuardContext = `\n\n### Data/Hora Atual e Confidencialidade Operacional\n- Agora (America/Sao_Paulo, UTC-03:00): ${nowSp}.\n- Tudo que você faz em background (mover etapa do Kanban, consultar agenda, marcar/reagendar/cancelar, consultar RAG, abrir caso, seguir orientações internas) é 100% invisível em termos técnicos ao cliente.\n- Jamais diga frases como "movi você para a etapa X", "atualizei o funil", "no sistema", "segundo minha base" ou cite nomes de tools.`;
 
     const caseInstructionsFromHistory = orderedMsgs
       .filter((m) => m.sender_type === 'system' && m.metadata_json?.source === 'case_instruction')
