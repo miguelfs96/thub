@@ -188,12 +188,22 @@ export function AgentsStudioView() {
   async function handleSavePacing() {
     setSavingPacing(true);
     setErrorMsg(null);
+    const clamp = (v: number, min: number, max: number, fallback: number) =>
+      Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
+    const payload = {
+      response_delay_ms: clamp(pacing.response_delay_ms, 0, 30_000, 1500),
+      split_messages: Boolean(pacing.split_messages),
+      max_chunk_chars: clamp(pacing.max_chunk_chars, 100, 2000, 400),
+      chunk_delay_ms: clamp(pacing.chunk_delay_ms, 0, 10_000, 1200),
+      max_chunks: clamp(pacing.max_chunks, 1, 8, 4),
+      typing_simulation: Boolean(pacing.typing_simulation),
+    };
     try {
       const updated = await apiFetch<typeof pacing>('/settings/ai-control', {
         method: 'PATCH',
-        body: JSON.stringify(pacing),
+        body: JSON.stringify(payload),
       });
-      setPacing((prev) => ({ ...prev, ...updated }));
+      setPacing((prev) => ({ ...prev, ...payload, ...updated }));
       setPacingSaved(true);
       setTimeout(() => setPacingSaved(false), 2000);
     } catch (err) {

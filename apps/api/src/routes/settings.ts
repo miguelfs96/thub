@@ -5,11 +5,11 @@ import { query } from '@omnihub/db';
 const aiControlSchema = z.object({
   reply_personal: z.boolean('Valor deve ser booleano').optional(),
   reply_groups: z.boolean('Valor deve ser booleano').optional(),
-  response_delay_ms: z.number().int().min(0).max(30_000).optional(),
+  response_delay_ms: z.coerce.number().int().min(0, 'Tempo para responder mínimo é 0 ms').max(30_000, 'Tempo para responder máximo é 30000 ms').optional(),
   split_messages: z.boolean().optional(),
-  max_chunk_chars: z.number().int().min(100).max(2000).optional(),
-  chunk_delay_ms: z.number().int().min(0).max(10_000).optional(),
-  max_chunks: z.number().int().min(1).max(8).optional(),
+  max_chunk_chars: z.coerce.number().int().min(100, 'Máximo de caracteres por bloco mínimo é 100').max(2000, 'Máximo de caracteres por bloco máximo é 2000').optional(),
+  chunk_delay_ms: z.coerce.number().int().min(0, 'Intervalo entre blocos mínimo é 0 ms').max(10_000, 'Intervalo entre blocos máximo é 10000 ms').optional(),
+  max_chunks: z.coerce.number().int().min(1, 'Máximo de blocos mínimo é 1').max(8, 'Máximo de blocos máximo é 8').optional(),
   typing_simulation: z.boolean().optional(),
 });
 
@@ -48,7 +48,11 @@ export async function settingsRoutes(app: FastifyInstance) {
   app.patch('/settings/ai-control', { preHandler: [app.authenticate] }, async (request, reply) => {
     const parsed = aiControlSchema.safeParse(request.body);
     if (!parsed.success) {
-      return reply.code(400).send({ error: 'Configuração inválida.', details: parsed.error.flatten() });
+      const firstIssue = parsed.error.issues[0]?.message;
+      return reply.code(400).send({
+        error: firstIssue ? `Configuração inválida: ${firstIssue}` : 'Configuração inválida.',
+        details: parsed.error.flatten(),
+      });
     }
 
     const { rows: currentRows } = await query<{ value_json: AiControlSettings }>(
