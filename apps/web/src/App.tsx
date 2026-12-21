@@ -15,6 +15,7 @@ import { KnowledgeView } from './components/modules/KnowledgeView';
 import { TeamView } from './components/modules/TeamView';
 import { ChannelsView } from './components/modules/ChannelsView';
 import { KanbanView } from './components/modules/KanbanView';
+import { ContactsView } from './components/modules/ContactsView';
 import { QuickRepliesView } from './components/modules/QuickRepliesView';
 import { TasksView } from './components/modules/TasksView';
 import {
@@ -203,6 +204,17 @@ export function App() {
               setSelectedInboxConversationId(conversationId);
               navigateTo('inbox');
             }}
+          />
+        );
+      case 'contacts':
+        return (
+          <ContactsView
+            globalSearch={globalSearch}
+            onOpenConversation={(conversationId) => {
+              setSelectedInboxConversationId(conversationId);
+              navigateTo('inbox');
+            }}
+            onNavigateToKanban={() => navigateTo('kanban')}
           />
         );
       case 'quick-replies':

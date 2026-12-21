@@ -3,6 +3,7 @@ export type ModuleId =
   | 'inbox'
   | 'ai-cases'
   | 'kanban'
+  | 'contacts'
   | 'tasks'
   | 'quick-replies'
   | 'agents'
@@ -46,6 +47,12 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Funis (Kanban)',
     breadcrumb: 'Pipeline CRM',
     description: 'Acompanhamento visual de oportunidades e negócios em colunas.',
+  },
+  {
+    id: 'contacts',
+    label: 'Contatos',
+    breadcrumb: 'Base de Clientes',
+    description: 'Gestão completa de clientes salvos automaticamente ou cadastrados manualmente.',
   },
   {
     id: 'tasks',

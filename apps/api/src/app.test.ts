@@ -274,3 +274,30 @@ test('POST /webhooks/waha rejeita payload sem session (fail-closed)', async () =
   assert.equal(res.statusCode, 400);
   await app.close();
 });
+
+test('rotas /contacts e DELETE /crm/stages/:id estão registradas e protegidas por tenant/JWT', async () => {
+  const tenant = {
+    id: 'tenant-a',
+    slug: 'acme',
+    status: 'active' as const,
+    databaseSecretRef: 'DB_A',
+    context: { tenantId: 'tenant-a', status: 'active' as const, databaseUrl: 'postgres://localhost/a' },
+  };
+  const app = await buildApp({ logger: false, resolveTenant: async () => tenant });
+
+  const unauthContacts = await app.inject({
+    method: 'GET',
+    url: '/contacts',
+    headers: { host: 'acme.localhost' },
+  });
+  assert.equal(unauthContacts.statusCode, 401);
+
+  const unauthDeleteStage = await app.inject({
+    method: 'DELETE',
+    url: '/crm/stages/00000000-0000-0000-0000-000000000001',
+    headers: { host: 'acme.localhost' },
+  });
+  assert.equal(unauthDeleteStage.statusCode, 401);
+
+  await app.close();
+});
