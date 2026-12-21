@@ -200,6 +200,7 @@ export function App() {
       case 'kanban':
         return (
           <KanbanView
+            realtimeTick={realtimeTick}
             onOpenConversation={(conversationId) => {
               setSelectedInboxConversationId(conversationId);
               navigateTo('inbox');

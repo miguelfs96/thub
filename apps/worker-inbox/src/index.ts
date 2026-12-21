@@ -201,6 +201,53 @@ const worker = new Worker<InboxEventJob>(
         [conversation.id]
       );
 
+      // 5. Garantir card de acompanhamento no Funil Kanban para conversas individuais
+      if (!data.isGroup) {
+        const { rows: existingDealRows } = await client.query<{
+          id: string;
+          conversation_id: string | null;
+        }>(
+          `SELECT id, conversation_id
+           FROM crm_deals
+           WHERE conversation_id = $1
+              OR (contact_id = $2 AND conversation_id IS NULL)
+           ORDER BY (conversation_id = $1) DESC, updated_at DESC
+           LIMIT 1`,
+          [conversation.id, contact.id]
+        );
+
+        if (existingDealRows[0]) {
+          if (!existingDealRows[0].conversation_id) {
+            await client.query(
+              'UPDATE crm_deals SET conversation_id = $1, updated_at = NOW() WHERE id = $2',
+              [conversation.id, existingDealRows[0].id]
+            );
+          }
+        } else {
+          const { rows: entryStages } = await client.query<{ id: string }>(
+            `SELECT id
+             FROM crm_stages
+             ORDER BY is_won ASC, is_lost ASC, position ASC, created_at ASC
+             LIMIT 1`
+          );
+          if (entryStages[0]) {
+            const dealTitle =
+              data.contactName?.trim() ||
+              data.contactPhone?.trim() ||
+              'Novo Atendimento';
+            const initialNote = data.content?.trim()
+              ? data.content.trim().slice(0, 240)
+              : null;
+
+            await client.query(
+              `INSERT INTO crm_deals (stage_id, contact_id, conversation_id, title, value_cents, notes)
+               VALUES ($1, $2, $3, $4, 0, $5)`,
+              [entryStages[0].id, contact.id, conversation.id, dealTitle, initialNote]
+            );
+          }
+        }
+      }
+
       const allowAiBySetting =
         conversation.ai_enabled !== null
           ? conversation.ai_enabled

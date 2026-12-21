@@ -65,6 +65,7 @@ interface ContactOption {
 }
 
 interface KanbanViewProps {
+  realtimeTick?: number;
   onOpenConversation: (conversationId: string) => void;
 }
 
@@ -125,7 +126,7 @@ function channelLabel(channel: string | null): string {
   return 'WhatsApp';
 }
 
-export function KanbanView({ onOpenConversation }: KanbanViewProps) {
+export function KanbanView({ realtimeTick = 0, onOpenConversation }: KanbanViewProps) {
   const [stages, setStages] = useState<StageItem[]>([]);
   const [deals, setDeals] = useState<DealItem[]>([]);
   const [contacts, setContacts] = useState<ContactOption[]>([]);
@@ -201,7 +202,7 @@ export function KanbanView({ onOpenConversation }: KanbanViewProps) {
 
   useEffect(() => {
     void loadKanban();
-  }, []);
+  }, [realtimeTick]);
 
   const totalPipelineCents = useMemo(
     () => deals.reduce((acc, d) => acc + (d.value_cents ?? 0), 0),

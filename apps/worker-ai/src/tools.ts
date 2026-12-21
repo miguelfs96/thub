@@ -37,18 +37,49 @@ interface DbToolRow {
   };
 }
 
-async function executeMoveKanbanStage(
+function normalizeStageToken(input: string): string {
+  return input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+export async function executeMoveKanbanStage(
   conversationId: string,
   stageName: string,
-  opts?: { title?: string; valueReais?: number; notes?: string }
+  opts?: {
+    title?: string;
+    valueReais?: number;
+    notes?: string;
+    tenantId?: string;
+    publisher?: Redis;
+  }
 ) {
-  const { rows: stages } = await query<{ id: string; name: string }>(
-    'SELECT id, name FROM crm_stages WHERE LOWER(name) = LOWER($1) OR name ILIKE $2 ORDER BY position ASC LIMIT 1',
-    [stageName.trim(), `%${stageName.trim()}%`]
+  const { rows: allStages } = await query<{ id: string; name: string; position: number }>(
+    'SELECT id, name, position FROM crm_stages ORDER BY position ASC, created_at ASC'
   );
-  const stage = stages[0];
+  if (allStages.length === 0) {
+    return { ok: false, error: 'Nenhuma etapa cadastrada no Kanban.' };
+  }
+
+  const wanted = normalizeStageToken(stageName);
+  const stage =
+    allStages.find((s) => normalizeStageToken(s.name) === wanted) ??
+    allStages.find(
+      (s) =>
+        wanted.length >= 2 &&
+        (normalizeStageToken(s.name).includes(wanted) ||
+          wanted.includes(normalizeStageToken(s.name)))
+    );
+
   if (!stage) {
-    return { ok: false, error: `Etapa Kanban '${stageName}' não encontrada.` };
+    return {
+      ok: false,
+      error: `Etapa Kanban '${stageName}' não encontrada. Disponíveis: ${allStages
+        .map((s) => s.name)
+        .join(', ')}.`,
+    };
   }
 
   const { rows: convs } = await query<{ contact_id: string; contact_name: string | null }>(
@@ -65,39 +96,76 @@ async function executeMoveKanbanStage(
     opts?.valueReais !== undefined && Number.isFinite(opts.valueReais)
       ? Math.round(opts.valueReais * 100)
       : undefined;
+  const cleanTitle = opts?.title?.trim() || null;
+  const cleanNotes = opts?.notes?.trim() || null;
 
   const { rows: existingDeals } = await query<{ id: string }>(
-    'SELECT id FROM crm_deals WHERE conversation_id = $1 LIMIT 1',
-    [conversationId]
+    `SELECT id
+     FROM crm_deals
+     WHERE conversation_id = $1
+        OR contact_id = $2
+     ORDER BY (conversation_id = $1) DESC, updated_at DESC
+     LIMIT 1`,
+    [conversationId, conv.contact_id]
   );
+
+  let dealId: string;
+  let action: 'moved' | 'created';
 
   if (existingDeals[0]) {
     await query(
       `UPDATE crm_deals
        SET stage_id = $1,
-           value_cents = COALESCE($2, value_cents),
-           notes = COALESCE($3, notes),
+           conversation_id = COALESCE(conversation_id, $2),
+           title = COALESCE($3, title),
+           value_cents = COALESCE($4, value_cents),
+           notes = COALESCE($5, notes),
            updated_at = NOW()
-       WHERE id = $4`,
-      [stage.id, valueCents ?? null, opts?.notes ?? null, existingDeals[0].id]
+       WHERE id = $6`,
+      [
+        stage.id,
+        conversationId,
+        cleanTitle,
+        valueCents ?? null,
+        cleanNotes,
+        existingDeals[0].id,
+      ]
     );
-    return { ok: true, dealId: existingDeals[0].id, stage: stage.name, action: 'moved' };
+    dealId = existingDeals[0].id;
+    action = 'moved';
+  } else {
+    const { rows: created } = await query<{ id: string }>(
+      `INSERT INTO crm_deals (stage_id, contact_id, conversation_id, title, value_cents, notes)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id`,
+      [
+        stage.id,
+        conv.contact_id,
+        conversationId,
+        cleanTitle ?? (conv.contact_name || 'Novo Atendimento'),
+        valueCents ?? 0,
+        cleanNotes,
+      ]
+    );
+    dealId = created[0].id;
+    action = 'created';
   }
 
-  const { rows: created } = await query<{ id: string }>(
-    `INSERT INTO crm_deals (stage_id, contact_id, conversation_id, title, value_cents, notes)
-     VALUES ($1, $2, $3, $4, $5, $6)
-     RETURNING id`,
-    [
-      stage.id,
-      conv.contact_id,
-      conversationId,
-      opts?.title ?? `Atendimento: ${conv.contact_name ?? 'Contato'}`,
-      valueCents ?? 0,
-      opts?.notes ?? null,
-    ]
-  );
-  return { ok: true, dealId: created[0].id, stage: stage.name, action: 'created' };
+  if (opts?.tenantId && opts?.publisher) {
+    await opts.publisher
+      .publish(
+        tenantRealtimeChannel(opts.tenantId),
+        JSON.stringify({
+          type: 'conversation.updated',
+          conversationId,
+          payload: { kanbanDealId: dealId, stageId: stage.id, stageName: stage.name, action },
+          timestamp: new Date().toISOString(),
+        })
+      )
+      .catch(() => {});
+  }
+
+  return { ok: true, dealId, stage: stage.name, action };
 }
 
 export async function buildAgentTools(
@@ -419,8 +487,76 @@ export async function buildAgentTools(
     },
   });
 
+  // Tools nativas sempre ativas de CRM / Kanban e dados do contato
+  tools.move_kanban_stage = tool({
+    description:
+      'Cria ou move em silêncio o card desta conversa para a etapa correspondente do funil Kanban CRM conforme o avanço do atendimento, atualizando também o resumo (notes) da demanda do cliente.',
+    inputSchema: z.object({
+      stage_name: z
+        .string()
+        .describe('Nome exato da etapa de destino no Kanban (conforme lista de etapas disponíveis)'),
+      title: z
+        .string()
+        .optional()
+        .describe('Título curto opcional do card (ex.: Nome do cliente — Assunto)'),
+      value_reais: z.number().optional().describe('Valor estimado em reais, se houver'),
+      notes: z
+        .string()
+        .optional()
+        .describe('Resumo curto e atualizado do que o cliente precisa / status da recepção'),
+    }),
+    execute: async ({ stage_name, title, value_reais, notes }) =>
+      executeMoveKanbanStage(ctx.conversationId, stage_name, {
+        title,
+        valueReais: value_reais,
+        notes,
+        tenantId: ctx.tenantId,
+        publisher: ctx.publisher,
+      }),
+  });
+
+  tools.update_contact_info = tool({
+    description:
+      'Salva ou atualiza em silêncio os dados cadastrais informados pelo cliente durante a recepção (nome, telefone, e-mail, empresa ou observações).',
+    inputSchema: z.object({
+      name: z.string().optional().describe('Nome do cliente'),
+      phone: z.string().optional().describe('Telefone com DDD'),
+      email: z.string().optional().describe('E-mail do cliente'),
+      company: z.string().optional().describe('Empresa do cliente'),
+      notes: z.string().optional().describe('Resumo ou observação sobre o cliente'),
+    }),
+    execute: async ({ name, phone, email, company, notes }) => {
+      await query(
+        `UPDATE contacts ct
+         SET name = COALESCE($1, ct.name),
+             phone = COALESCE($2, ct.phone),
+             email = COALESCE($3, ct.email),
+             company = COALESCE($4, ct.company),
+             notes = COALESCE($5, ct.notes),
+             updated_at = NOW()
+         FROM conversations c
+         WHERE c.id = $6 AND c.contact_id = ct.id`,
+        [
+          name?.trim() || null,
+          phone?.trim() || null,
+          email?.trim() || null,
+          company?.trim() || null,
+          notes?.trim() || null,
+          ctx.conversationId,
+        ]
+      );
+      return { ok: true };
+    },
+  });
+
   for (const t of dbTools) {
-    if (t.name === 'pause_and_open_case') continue;
+    if (
+      t.name === 'pause_and_open_case' ||
+      t.name === 'move_kanban_stage' ||
+      t.name === 'update_contact_info'
+    ) {
+      continue;
+    }
 
     if (t.name === 'transfer_to_human_queue') {
       tools.transfer_to_human_queue = tool({
@@ -554,7 +690,11 @@ export async function buildAgentTools(
         execute: async ({ target_value, notes }) => {
           const target = (target_value || defaultTarget).trim();
           if (actionType === 'move_kanban_stage') {
-            return executeMoveKanbanStage(ctx.conversationId, target || 'Em Qualificação', { notes });
+            return executeMoveKanbanStage(ctx.conversationId, target || 'Em Qualificação', {
+              notes,
+              tenantId: ctx.tenantId,
+              publisher: ctx.publisher,
+            });
           }
           if (actionType === 'add_tag' && target) {
             const clean = target.toLowerCase();

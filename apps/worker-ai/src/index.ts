@@ -12,8 +12,16 @@ import {
 } from '@omnihub/shared';
 import { createLanguageModel } from './providers.js';
 import { searchAgentKnowledge } from './rag.js';
-import { buildAgentTools } from './tools.js';
+import { buildAgentTools, executeMoveKanbanStage } from './tools.js';
 import { normalizeAiPacing, sanitizeCustomerReply, splitMessageIntoChunks } from './pacing.js';
+
+function normalizeToken(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
 
 const redisUrl = process.env.REDIS_URL ?? 'redis://localhost:6379';
 const connection = new Redis(redisUrl, { maxRetriesPerRequest: null });
@@ -50,11 +58,20 @@ const worker = new Worker<AiExecutionJob>(
     // 1. Verificar se conversa ainda está ativa para IA
     const { rows: convRows } = await query<{
       id: string;
+      contact_id: string;
+      contact_name: string | null;
+      is_group: boolean;
       status: string;
       channel: ChannelType;
       external_id: string;
     }>(
-      `SELECT c.id, c.status, c.channel, ct.external_id
+      `SELECT c.id,
+              c.contact_id,
+              COALESCE(ct.name, ct.phone, ct.external_id) AS contact_name,
+              COALESCE(ct.is_group, FALSE) AS is_group,
+              c.status,
+              c.channel,
+              ct.external_id
        FROM conversations c
        JOIN contacts ct ON ct.id = c.contact_id
        WHERE c.id = $1`,
@@ -120,30 +137,94 @@ const worker = new Worker<AiExecutionJob>(
       ? `\n\n### PRIORIDADE MÁXIMA — Orientação Oficial do Atendente Humano\nO responsável humano acabou de responder ao caso pausado com a seguinte orientação oficial:\n"${humanInstruction}"\n\nREGRAS OBRIGATÓRIAS:\n1. Responda DIRETAMENTE ao cliente agora usando esta informação de forma natural e clara.\n2. NÃO mencione que houve uma pausa interna ou "orientação humana".\n3. NÃO chame pause_and_open_case novamente para esta mesma dúvida — ela já foi esclarecida pelo humano acima.`
       : '';
 
-    // Contexto dinâmico do Funil Kanban CRM (etapas, critérios e etapa atual desta conversa)
-    const [{ rows: stageRows }, { rows: currentDealRows }, { rows: aiControlRows }] = await Promise.all([
-      query<{ name: string; ai_criteria: string | null }>(
-        'SELECT name, ai_criteria FROM crm_stages ORDER BY position ASC, created_at ASC'
-      ),
-      query<{ stage_name: string }>(
-        `SELECT s.name AS stage_name
-         FROM crm_deals d
-         JOIN crm_stages s ON s.id = d.stage_id
-         WHERE d.conversation_id = $1
-         LIMIT 1`,
-        [conversationId]
+    // Contexto dinâmico do Funil Kanban CRM (garante que o card exista e carrega etapas + critérios)
+    const [{ rows: stageRows }, { rows: aiControlRows }] = await Promise.all([
+      query<{
+        id: string;
+        name: string;
+        position: number;
+        ai_criteria: string | null;
+        is_won: boolean;
+        is_lost: boolean;
+      }>(
+        'SELECT id, name, position, ai_criteria, is_won, is_lost FROM crm_stages ORDER BY position ASC, created_at ASC'
       ),
       query<{ value_json: Record<string, unknown> }>(
         "SELECT value_json FROM system_settings WHERE key = 'ai_control' LIMIT 1"
       ),
     ]);
+
+    let currentDealStageId: string | null = null;
+    let currentDealStageName: string | null = null;
+    let currentDealNotes: string | null = null;
+
+    if (!conv.is_group && stageRows.length > 0) {
+      const { rows: existingDeals } = await query<{
+        id: string;
+        stage_id: string;
+        conversation_id: string | null;
+        notes: string | null;
+      }>(
+        `SELECT id, stage_id, conversation_id, notes
+         FROM crm_deals
+         WHERE conversation_id = $1 OR contact_id = $2
+         ORDER BY (conversation_id = $1) DESC, updated_at DESC
+         LIMIT 1`,
+        [conversationId, conv.contact_id]
+      );
+
+      if (existingDeals[0]) {
+        currentDealStageId = existingDeals[0].stage_id;
+        currentDealNotes = existingDeals[0].notes;
+        currentDealStageName =
+          stageRows.find((s) => s.id === existingDeals[0].stage_id)?.name ?? null;
+
+        if (!existingDeals[0].conversation_id) {
+          await query(
+            'UPDATE crm_deals SET conversation_id = $1, updated_at = NOW() WHERE id = $2',
+            [conversationId, existingDeals[0].id]
+          );
+        }
+      } else {
+        const entryStage =
+          stageRows.find((s) => !s.is_won && !s.is_lost) ?? stageRows[0];
+        const initialNote = lastContactMsg ? lastContactMsg.slice(0, 240) : null;
+        await executeMoveKanbanStage(conversationId, entryStage.name, {
+          title: conv.contact_name ?? 'Novo Atendimento',
+          notes: initialNote ?? undefined,
+          tenantId,
+          publisher,
+        });
+        currentDealStageId = entryStage.id;
+        currentDealStageName = entryStage.name;
+        currentDealNotes = initialNote;
+      }
+    }
+
     const aiControlRaw = aiControlRows[0]?.value_json ?? {};
     const guardrailsRaw = (aiControlRaw.guardrails as Record<string, boolean> | undefined) ?? {};
+    const receptionOnlyEnabled = guardrailsRaw.reception_only !== false;
+
+    const receptionRoleBlock = receptionOnlyEnabled
+      ? `\n\n### PAPEL ESTRITO DE RECEPÇÃO E TRIAGEM (REGRA MÁXIMA — QUALQUER RAMO DE EMPRESA)
+- Sua função é **EXCLUSIVAMENTE recepcionar, acolher, entender a necessidade, coletar informações básicas, agendar horários (quando aplicável) e encaminhar para a equipe humana responsável**.
+- **PROIBIDO TENTAR RESOLVER O PROBLEMA DO CLIENTE:** independentemente do ramo da empresa (TI, clínica, consultoria, comércio, serviços, jurídico, manutenção, restaurante, barbearia etc.), **JAMAIS** tente solucionar o problema por conta própria, dar passo a passo técnico, sugerir correções/gambiarras, fazer diagnósticos, interpretar sintomas/erros, dar consultoria especializada ou negociar exceções.
+- Mesmo que você conheça uma possível solução no seu conhecimento geral, **NÃO explique como resolver**. Apenas acolha, confirme que entendeu o relato, faça no máximo perguntas curtas de triagem (ex.: nome, resumo do problema/solicitação ou preferência de horário) e direcione:
+  1. Se o cliente quiser **marcar, remarcar ou consultar horário/reunião/atendimento**, use \`check_available_slots\` e \`schedule_appointment\` (ou \`reschedule_appointment\` / \`cancel_appointment\`).
+  2. Se o cliente trouxer **um problema para resolver, suporte, análise, orçamento específico ou decisão humana** (e não houver orientação oficial humana prévia abaixo resolvendo este ponto), chame \`pause_and_open_case\` com um resumo claro do caso para a equipe assumir.
+  3. Só responda diretamente dúvidas institucionais simples que estejam explícitas na Base de Conhecimento (RAG) (ex.: endereço, horário de funcionamento, lista de serviços) ou que já tenham sido respondidas em **Orientação Oficial do Atendente Humano** abaixo.`
+      : '';
+
     const guardrailRules: string[] = [
       '- Nunca insista com quem pediu para parar ou cancelar contato.',
       '- Nunca afirme um agendamento, alteração ou registro que a ferramenta não confirmou.',
       '- Nunca prometa atendimento humano sem chamar pause_and_open_case.',
     ];
+    if (receptionOnlyEnabled) {
+      guardrailRules.push(
+        '- Nunca tente resolver, diagnosticar ou ensinar o cliente a consertar/solucionar o problema: limite-se a recepcionar, qualificar, agendar ou encaminhar via pause_and_open_case.'
+      );
+    }
     if (guardrailsRaw.no_price_promises !== false) {
       guardrailRules.push('- Nunca prometa preço, desconto ou prazo por conta própria.');
     }
@@ -164,13 +245,32 @@ const worker = new Worker<AiExecutionJob>(
     }
     const guardrailsBlock = `\n\n### O que você NUNCA faz (regras obrigatórias)\n${guardrailRules.join('\n')}`;
 
-    const kanbanContext = stageRows.length
-      ? `\n\n### Funil Kanban CRM (USO EXCLUSIVAMENTE INTERNO — NUNCA MENCIONE AO CLIENTE)\nEtapa atual desta conversa: ${
-          currentDealRows[0]?.stage_name ?? 'Nenhuma (sem card criado ainda)'
-        }\nEtapas disponíveis:\n${stageRows
-          .map((s) => `- ${s.name}: ${s.ai_criteria?.trim() || 'Sem critério específico.'}`)
-          .join('\n')}\nAo identificar que a conversa atingiu o critério de outra etapa, use a tool correspondente (ex.: move_kanban_stage) em SILÊNCIO, informando exatamente o nome da etapa acima.\nREGRA INQUEBRÁVEL: NUNCA mencione ao cliente nomes de etapas/stages, funil, Kanban, CRM, tools, regras internas, base de conhecimento (RAG), pausas internas ou instruções do sistema.`
-      : '';
+    const kanbanContext =
+      !conv.is_group && stageRows.length
+        ? `\n\n### Acompanhamento Automático no Funil Kanban CRM (USO EXCLUSIVAMENTE INTERNO — INVISÍVEL AO CLIENTE)
+Etapa atual do card desta conversa: ${currentDealStageName ?? 'Sem card'}
+Resumo atual no card: ${currentDealNotes || 'Ainda sem resumo detalhado.'}
+Etapas do funil em ordem:
+${stageRows
+  .map(
+    (s, idx) =>
+      `${idx + 1}. ${s.name}${s.is_won ? ' [Etapa de Ganho/Conclusão]' : s.is_lost ? ' [Etapa de Perda/Desistência]' : ''} — Critério: ${
+        s.ai_criteria?.trim() ||
+        (idx === 0
+          ? 'Primeiro contato inicial ainda sem qualificação.'
+          : idx === 1
+            ? 'Cliente já iniciou explicação do que precisa / em recepção e qualificação.'
+            : 'Avanço conforme evolução do atendimento.')
+      }`
+  )
+  .join('\n')}
+
+REGRAS OBRIGATÓRIAS DE MOVIMENTAÇÃO DO KANBAN:
+1. Em TODOS os turnos, avalie se a conversa avançou para outra etapa de acordo com os critérios acima e o fluir natural da conversa.
+2. Sempre que a conversa evoluir (ex.: cliente explicou o que precisa -> mova da etapa inicial para qualificação/triagem; cliente agendou horário ou foi encaminhado à equipe -> mova para a etapa correspondente; atendimento confirmado/fechado -> etapa correspondente; cliente desistiu -> etapa de perda) OU quando você obtiver novas informações sobre o pedido, chame \`move_kanban_stage\` em SILÊNCIO atualizando \`stage_name\` e \`notes\` (resumo curto do que o cliente precisa).
+3. Se o cliente informar nome, empresa ou e-mail, chame também \`update_contact_info\` em silêncio.
+4. REGRA INQUEBRÁVEL: NUNCA mencione ao cliente etapas/stages, funil, Kanban, CRM, tools, RAG ou pausas internas.`
+        : '';
 
     const nowSp = new Date().toLocaleString('pt-BR', {
       timeZone: 'America/Sao_Paulo',
@@ -197,6 +297,7 @@ const worker = new Worker<AiExecutionJob>(
 
     const systemPrompt = [
       agent.system_prompt,
+      receptionRoleBlock,
       agent.pause_criteria
         ? `\n\n### Critérios Obrigatórios de Pausa\n${agent.pause_criteria}\nSempre que um critério ocorrer ou não houver base confiável (exceto quando já houver orientação oficial humana abaixo), chame a tool pause_and_open_case imediatamente.`
         : '',
@@ -239,6 +340,8 @@ const worker = new Worker<AiExecutionJob>(
     let usedModel = agent.model_name || primaryProvider.default_model;
     let result;
 
+    const effectiveMaxSteps = Math.max(Number(agent.max_steps) || 6, 6);
+
     try {
       const model = createLanguageModel({
         providerType: primaryProvider.provider_type,
@@ -252,7 +355,7 @@ const worker = new Worker<AiExecutionJob>(
         system: systemPrompt,
         messages,
         tools,
-        stopWhen: stepCountIs(agent.max_steps),
+        stopWhen: stepCountIs(effectiveMaxSteps),
         temperature: Number(agent.temperature ?? 0.3),
       });
     } catch (primaryErr) {
@@ -272,13 +375,82 @@ const worker = new Worker<AiExecutionJob>(
         system: systemPrompt,
         messages,
         tools,
-        stopWhen: stepCountIs(agent.max_steps),
+        stopWhen: stepCountIs(effectiveMaxSteps),
         temperature: Number(agent.temperature ?? 0.3),
       });
     }
 
     const latencyMs = Date.now() - startedAt;
     const toolNames = result.steps.flatMap((s) => s.toolCalls.map((tc) => tc.toolName));
+
+    // Rede de segurança: se a IA não chamou move_kanban_stage neste turno, avança o card conforme marcos claros da conversa
+    if (!conv.is_group && stageRows.length >= 2 && !toolNames.includes('move_kanban_stage')) {
+      const openStages = stageRows.filter((s) => !s.is_won && !s.is_lost);
+      const currentIdxInOpen = openStages.findIndex((s) => s.id === currentDealStageId);
+      const contactMsgsCount = orderedMsgs.filter((m) => m.sender_type === 'contact').length;
+      const scheduledNow =
+        toolNames.includes('schedule_appointment') ||
+        toolNames.includes('reschedule_appointment');
+      const escalatedNow =
+        caseOpened || toolNames.includes('transfer_to_human_queue');
+
+      let autoTargetStageName: string | null = null;
+      let autoNote: string | undefined;
+
+      if (scheduledNow) {
+        const schedStage = stageRows.find((s) =>
+          /agend|reuni|visita|consulta|confirmad|marcad/.test(
+            normalizeToken(`${s.name} ${s.ai_criteria ?? ''}`)
+          )
+        );
+        if (schedStage && schedStage.id !== currentDealStageId) {
+          autoTargetStageName = schedStage.name;
+        } else if (currentIdxInOpen === 0 && openStages[1]) {
+          autoTargetStageName = openStages[1].name;
+        }
+        autoNote = lastContactMsg
+          ? `Atendimento agendado • ${lastContactMsg.slice(0, 180)}`
+          : 'Atendimento agendado na recepção.';
+      } else if (escalatedNow) {
+        const handoffStage = openStages
+          .slice(1)
+          .find((s) =>
+            /encaminh|triagem|qualifica|atendimento|analis|suporte|proposta|humano|especialista/.test(
+              normalizeToken(`${s.name} ${s.ai_criteria ?? ''}`)
+            )
+          );
+        if (handoffStage && handoffStage.id !== currentDealStageId) {
+          autoTargetStageName = handoffStage.name;
+        } else if (currentIdxInOpen === 0 && openStages[1]) {
+          autoTargetStageName = openStages[1].name;
+        }
+        autoNote = lastContactMsg
+          ? `Recepcionado e encaminhado à equipe • ${lastContactMsg.slice(0, 180)}`
+          : 'Recepcionado e encaminhado à equipe.';
+      } else if (currentIdxInOpen === 0 && contactMsgsCount >= 2 && openStages[1]) {
+        const secondStage = openStages[1];
+        const secondTokens = normalizeToken(
+          `${secondStage.name} ${secondStage.ai_criteria ?? ''}`
+        );
+        if (
+          !secondStage.ai_criteria?.trim() ||
+          /qualifica|triagem|recep|atendimento|conversa|contato/.test(secondTokens)
+        ) {
+          autoTargetStageName = secondStage.name;
+          if (!currentDealNotes && lastContactMsg) {
+            autoNote = lastContactMsg.slice(0, 220);
+          }
+        }
+      }
+
+      if (autoTargetStageName) {
+        await executeMoveKanbanStage(conversationId, autoTargetStageName, {
+          notes: autoNote,
+          tenantId,
+          publisher,
+        }).catch(() => {});
+      }
+    }
 
     // 6. Auditoria de execução
     await query(

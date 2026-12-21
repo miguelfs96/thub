@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { query } from '@omnihub/db';
 
 const guardrailsSchema = z.object({
+  reception_only: z.boolean().optional(),
   no_price_promises: z.boolean().optional(),
   no_unconfirmed_schedule: z.boolean().optional(),
   no_negotiation: z.boolean().optional(),
@@ -24,6 +25,7 @@ const aiControlSchema = z.object({
 });
 
 interface AiGuardrails {
+  reception_only?: boolean;
   no_price_promises?: boolean;
   no_unconfirmed_schedule?: boolean;
   no_negotiation?: boolean;
@@ -55,6 +57,7 @@ function normalizeSettings(raw?: AiControlSettings) {
     max_chunks: typeof raw?.max_chunks === 'number' ? raw.max_chunks : 4,
     typing_simulation: typeof raw?.typing_simulation === 'boolean' ? raw.typing_simulation : true,
     guardrails: {
+      reception_only: raw?.guardrails?.reception_only !== false,
       no_price_promises: raw?.guardrails?.no_price_promises !== false,
       no_unconfirmed_schedule: raw?.guardrails?.no_unconfirmed_schedule !== false,
       no_negotiation: Boolean(raw?.guardrails?.no_negotiation),

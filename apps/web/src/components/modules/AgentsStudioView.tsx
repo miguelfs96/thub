@@ -121,6 +121,7 @@ export function AgentsStudioView() {
     typing_simulation: true,
   });
   const [guardrails, setGuardrails] = useState({
+    reception_only: true,
     no_price_promises: true,
     no_unconfirmed_schedule: true,
     no_negotiation: false,
@@ -255,7 +256,14 @@ export function AgentsStudioView() {
   }
 
   function toggleTool(toolId: string, toolName: string) {
-    if (!activeAgent || toolName === 'pause_and_open_case') return;
+    if (
+      !activeAgent ||
+      toolName === 'pause_and_open_case' ||
+      toolName === 'move_kanban_stage' ||
+      toolName === 'update_contact_info'
+    ) {
+      return;
+    }
     const current = activeAgent.tool_ids ?? [];
     const exists = current.includes(toolId);
     updateActive({
@@ -273,7 +281,11 @@ export function AgentsStudioView() {
   }
 
   function handleCreateAgent() {
-    const pauseTool = tools.find((t) => t.name === 'pause_and_open_case');
+    const nativeTools = tools
+      .filter((t) =>
+        ['pause_and_open_case', 'move_kanban_stage', 'update_contact_info'].includes(t.name)
+      )
+      .map((t) => t.id);
     const defaultProvider = providers[0];
     const defaultQueue = queues[0];
     const tempId = `new-${Date.now()}`;
@@ -286,15 +298,17 @@ export function AgentsStudioView() {
       provider_id: defaultProvider?.id ?? null,
       model_name: defaultProvider?.default_model ?? 'gpt-4o-mini',
       temperature: 0.3,
-      system_prompt: '',
-      pause_criteria: '',
+      system_prompt:
+        'Você atua exclusivamente na recepção e triagem inicial da empresa. Acolha o cliente com cordialidade, entenda o que ele precisa, colete os dados básicos (nome e resumo da solicitação), consulte horários/agende quando aplicável e encaminhe demandas de resolução ou análise para a equipe responsável.',
+      pause_criteria:
+        'Nunca tente resolver o problema do cliente por conta própria. Após recepcionar e entender a demanda (ou caso não haja resposta institucional na base RAG, ou o cliente peça um especialista), acione pause_and_open_case com o resumo completo.',
       fallback_queue_id: defaultQueue?.id ?? null,
       pause_transition_message:
-        'Um instante, estou validando essa informação com nossa equipe e já te retorno.',
+        'Perfeito! Já registrei as informações do seu atendimento e encaminhei para nossa equipe responsável dar sequência.',
       max_steps: 6,
       is_default: agents.length === 0,
       is_active: true,
-      tool_ids: pauseTool ? [pauseTool.id] : [],
+      tool_ids: nativeTools,
       collection_ids: [],
     };
     setErrorMsg(null);
@@ -828,7 +842,10 @@ export function AgentsStudioView() {
                   </div>
                   <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
                     {tools.map((t) => {
-                      const isLocked = t.name === 'pause_and_open_case';
+                      const isLocked =
+                        t.name === 'pause_and_open_case' ||
+                        t.name === 'move_kanban_stage' ||
+                        t.name === 'update_contact_info';
                       const active = isLocked || (activeAgent.tool_ids ?? []).includes(t.id);
                       return (
                         <label
@@ -956,6 +973,7 @@ export function AgentsStudioView() {
           <h2 className="text-[15px] font-bold text-[#1F3028]">O que ele nunca faz</h2>
           <ul className="mt-3.5 space-y-2 text-[12.5px] leading-relaxed text-[#43534B]">
             {[
+              'Atuar estritamente na recepção e triagem, sem tentar solucionar o problema por conta própria',
               'Insistir com quem pediu para parar ou cancelar contato',
               'Disparar mensagens sem espaçar o envio (respeita o ritmo configurado)',
               'Prometer atendimento humano sem abrir caso de verdade',
@@ -975,6 +993,11 @@ export function AgentsStudioView() {
             </p>
             {(
               [
+                {
+                  key: 'reception_only',
+                  label:
+                    'Modo Recepção: apenas recepcionar, qualificar e agendar/encaminhar (nunca tentar resolver o problema)',
+                },
                 { key: 'no_internal_leaks', label: 'Esconder etapas do funil, Kanban, tools e notas internas' },
                 { key: 'no_price_promises', label: 'Não prometer preço, desconto ou prazo por conta própria' },
                 { key: 'no_unconfirmed_schedule', label: 'Não oferecer ou confirmar horário sem checar a agenda' },
