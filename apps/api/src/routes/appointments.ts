@@ -1,6 +1,48 @@
+import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { query } from '@omnihub/db';
+
+interface AppointmentTypeItem {
+  id: string;
+  name: string;
+  duration_minutes: number;
+  color: string;
+}
+
+const DEFAULT_APPOINTMENT_TYPES: AppointmentTypeItem[] = [
+  { id: 'default-meeting', name: 'Reunião', duration_minutes: 30, color: '#126B55' },
+  { id: 'default-call', name: 'Ligação', duration_minutes: 15, color: '#0EA5E9' },
+  { id: 'default-service', name: 'Atendimento', duration_minutes: 45, color: '#8B5CF6' },
+  { id: 'default-followup', name: 'Retorno', duration_minutes: 20, color: '#F59E0B' },
+];
+
+const appointmentTypeSchema = z.object({
+  name: z.string().min(2, 'Nome deve ter pelo menos 2 caracteres').max(80),
+  duration_minutes: z.coerce.number().int().min(5).max(480).default(30),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default('#126B55'),
+});
+
+async function loadAppointmentTypes(): Promise<AppointmentTypeItem[]> {
+  const { rows } = await query<{ value_json: AppointmentTypeItem[] }>(
+    "SELECT value_json FROM system_settings WHERE key = 'appointment_types' LIMIT 1"
+  );
+  if (rows[0]?.value_json && Array.isArray(rows[0].value_json)) {
+    return rows[0].value_json;
+  }
+  return DEFAULT_APPOINTMENT_TYPES;
+}
+
+async function saveAppointmentTypes(items: AppointmentTypeItem[]): Promise<void> {
+  await query(
+    `INSERT INTO system_settings (key, value_json, updated_at)
+     VALUES ('appointment_types', $1::jsonb, NOW())
+     ON CONFLICT (key) DO UPDATE
+       SET value_json = EXCLUDED.value_json,
+           updated_at = NOW()`,
+    [JSON.stringify(items)]
+  );
+}
 
 const createSchema = z.object({
   contact_id: z.string().uuid().optional().nullable(),
@@ -22,6 +64,61 @@ const updateSchema = z.object({
 });
 
 export async function appointmentRoutes(app: FastifyInstance) {
+  // --- Tipos de Agendamento ---
+  app.get('/appointments/types', { preHandler: [app.authenticate] }, async () => {
+    const types = await loadAppointmentTypes();
+    return { types };
+  });
+
+  app.post('/appointments/types', { preHandler: [app.authenticate] }, async (request, reply) => {
+    const parsed = appointmentTypeSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? 'Dados inválidos.' });
+    }
+    const current = await loadAppointmentTypes();
+    const created: AppointmentTypeItem = {
+      id: crypto.randomUUID(),
+      name: parsed.data.name.trim(),
+      duration_minutes: parsed.data.duration_minutes,
+      color: parsed.data.color,
+    };
+    const next = [...current, created];
+    await saveAppointmentTypes(next);
+    return reply.code(201).send({ type: created, types: next });
+  });
+
+  app.patch('/appointments/types/:id', { preHandler: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = appointmentTypeSchema.partial().safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? 'Dados inválidos.' });
+    }
+    const current = await loadAppointmentTypes();
+    const idx = current.findIndex((t) => t.id === id);
+    if (idx === -1) return reply.code(404).send({ error: 'Tipo de agendamento não encontrado.' });
+    const updated: AppointmentTypeItem = {
+      ...current[idx],
+      ...(parsed.data.name !== undefined ? { name: parsed.data.name.trim() } : {}),
+      ...(parsed.data.duration_minutes !== undefined ? { duration_minutes: parsed.data.duration_minutes } : {}),
+      ...(parsed.data.color !== undefined ? { color: parsed.data.color } : {}),
+    };
+    const next = [...current];
+    next[idx] = updated;
+    await saveAppointmentTypes(next);
+    return { type: updated, types: next };
+  });
+
+  app.delete('/appointments/types/:id', { preHandler: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const current = await loadAppointmentTypes();
+    const next = current.filter((t) => t.id !== id);
+    if (next.length === current.length) {
+      return reply.code(404).send({ error: 'Tipo de agendamento não encontrado.' });
+    }
+    await saveAppointmentTypes(next);
+    return { deleted: true, types: next };
+  });
+
   app.get('/appointments', { preHandler: [app.authenticate] }, async () => {
     const { rows } = await query(
       `SELECT a.id, a.contact_id, a.conversation_id, a.title, a.starts_at, a.ends_at,

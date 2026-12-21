@@ -9,6 +9,8 @@ import {
   Loader2,
   X,
   Clock,
+  Settings,
+  Pencil,
 } from 'lucide-react';
 import { apiFetch, getAuthToken } from '../../lib/api';
 
@@ -97,10 +99,31 @@ function appointmentToTask(a: AppointmentItem): TaskItem {
   };
 }
 
+interface AppointmentTypeItem {
+  id: string;
+  name: string;
+  duration_minutes: number;
+  color: string;
+}
+
 export function TasksView() {
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [team, setTeam] = useState<TeamUser[]>([]);
+  const [appointmentTypes, setAppointmentTypes] = useState<AppointmentTypeItem[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const [showTypesModal, setShowTypesModal] = useState(false);
+  const [editingTypeId, setEditingTypeId] = useState<string | null>(null);
+  const [typeName, setTypeName] = useState('');
+  const [typeDuration, setTypeDuration] = useState(30);
+  const [typeColor, setTypeColor] = useState('#126B55');
+  const [typeError, setTypeError] = useState<string | null>(null);
+
+  const [confirmDelete, setConfirmDelete] = useState<{
+    kind: 'task' | 'type';
+    id: string;
+    label: string;
+  } | null>(null);
 
   const [viewMode, setViewMode] = useState<ViewMode>('month');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('pending');
@@ -123,13 +146,15 @@ export function TasksView() {
     Promise.all([
       apiFetch<{ tasks: TaskItem[] }>('/crm/tasks'),
       apiFetch<{ appointments: AppointmentItem[] }>('/appointments').catch(() => ({ appointments: [] })),
+      apiFetch<{ types: AppointmentTypeItem[] }>('/appointments/types').catch(() => ({ types: [] })),
       apiFetch<{ users: TeamUser[] }>('/users'),
     ])
-      .then(([tRes, aRes, uRes]) => {
+      .then(([tRes, aRes, typeRes, uRes]) => {
         const apptItems = (aRes.appointments ?? [])
           .filter((a) => a.status !== 'cancelled')
           .map(appointmentToTask);
         setTasks([...apptItems, ...(tRes.tasks ?? [])]);
+        setAppointmentTypes(typeRes.types ?? []);
         const users = uRes.users ?? [];
         setTeam(users);
         if (users.length > 0 && !assignedUserId) {
@@ -275,7 +300,26 @@ export function TasksView() {
     }).catch(() => {});
   }
 
-  async function handleDelete(id: string) {
+  function handleDelete(id: string) {
+    const target = tasks.find((t) => t.id === id);
+    setConfirmDelete({
+      kind: 'task',
+      id,
+      label: target?.title ?? 'este item da agenda',
+    });
+  }
+
+  async function executeConfirmedDelete() {
+    if (!confirmDelete) return;
+    const { kind, id } = confirmDelete;
+    setConfirmDelete(null);
+    if (kind === 'type') {
+      const res = await apiFetch<{ types: AppointmentTypeItem[] }>(`/appointments/types/${id}`, {
+        method: 'DELETE',
+      });
+      setAppointmentTypes(res.types ?? []);
+      return;
+    }
     if (id.startsWith('appt:')) {
       await apiFetch(`/appointments/${id.slice(5)}`, { method: 'DELETE' });
       setTasks((prev) => prev.filter((t) => t.id !== id));
@@ -283,6 +327,54 @@ export function TasksView() {
     }
     await apiFetch(`/crm/tasks/${id}`, { method: 'DELETE' });
     setTasks((prev) => prev.filter((t) => t.id !== id));
+  }
+
+  function startEditType(item: AppointmentTypeItem) {
+    setEditingTypeId(item.id);
+    setTypeName(item.name);
+    setTypeDuration(item.duration_minutes);
+    setTypeColor(item.color);
+    setTypeError(null);
+  }
+
+  function resetTypeForm() {
+    setEditingTypeId(null);
+    setTypeName('');
+    setTypeDuration(30);
+    setTypeColor('#126B55');
+    setTypeError(null);
+  }
+
+  async function handleSaveType(e: React.FormEvent) {
+    e.preventDefault();
+    if (!typeName.trim()) return;
+    setTypeError(null);
+    try {
+      if (editingTypeId) {
+        const res = await apiFetch<{ types: AppointmentTypeItem[] }>(`/appointments/types/${editingTypeId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            name: typeName.trim(),
+            duration_minutes: Number(typeDuration),
+            color: typeColor,
+          }),
+        });
+        setAppointmentTypes(res.types ?? []);
+      } else {
+        const res = await apiFetch<{ types: AppointmentTypeItem[] }>('/appointments/types', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: typeName.trim(),
+            duration_minutes: Number(typeDuration),
+            color: typeColor,
+          }),
+        });
+        setAppointmentTypes(res.types ?? []);
+      }
+      resetTypeForm();
+    } catch (err) {
+      setTypeError(err instanceof Error ? err.message : 'Erro ao salvar tipo de agendamento.');
+    }
   }
 
   function shiftDate(dir: -1 | 1) {
@@ -346,6 +438,17 @@ export function TasksView() {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              resetTypeForm();
+              setShowTypesModal(true);
+            }}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#DCE5E2] bg-white px-3.5 text-[12.5px] font-semibold text-[#1F3028] hover:bg-[#F4F7F5]"
+          >
+            <Settings className="h-3.5 w-3.5 text-[#126B55]" />
+            Tipos
+          </button>
           <button
             type="button"
             onClick={() => setCursorDate(new Date())}
@@ -856,6 +959,154 @@ export function TasksView() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Modal: Gerenciar Tipos de Agendamento */}
+      {showTypesModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-2xl border border-[#DCE5E2] bg-white p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[16px] font-bold text-[#1F3028]">Tipos de agendamento</h2>
+              <button
+                type="button"
+                onClick={() => setShowTypesModal(false)}
+                className="rounded-lg p-1 text-[#6B7280] hover:bg-[#F3F4F6]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {typeError && (
+              <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[12.5px] text-[#B91C1C]">
+                {typeError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveType} className="grid grid-cols-1 gap-2.5 rounded-xl bg-[#F4F7F5] p-3 sm:grid-cols-[1fr_90px_54px_auto] sm:items-end">
+              <div>
+                <label className="block text-[11px] font-semibold text-[#34423D]">Nome do tipo</label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={typeName}
+                  onChange={(e) => setTypeName(e.target.value)}
+                  placeholder="Ex.: Corte, Consulta, Mesa"
+                  className="mt-1 h-9 w-full rounded-lg border border-[#CDD8D3] bg-white px-2.5 text-[12.5px]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[#34423D]">Minutos</label>
+                <input
+                  type="number"
+                  min={5}
+                  max={480}
+                  required
+                  value={typeDuration}
+                  onChange={(e) => setTypeDuration(Number(e.target.value))}
+                  className="mt-1 h-9 w-full rounded-lg border border-[#CDD8D3] bg-white px-2 text-[12.5px] tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[#34423D]">Cor</label>
+                <input
+                  type="color"
+                  value={typeColor}
+                  onChange={(e) => setTypeColor(e.target.value)}
+                  className="mt-1 h-9 w-full cursor-pointer rounded-lg border border-[#CDD8D3] bg-white p-0.5"
+                />
+              </div>
+              <button
+                type="submit"
+                className="h-9 rounded-lg bg-[#126B55] px-3.5 text-[12px] font-semibold text-white hover:bg-[#0E5644]"
+              >
+                {editingTypeId ? 'Salvar' : 'Adicionar'}
+              </button>
+            </form>
+
+            {editingTypeId && (
+              <button type="button" onClick={resetTypeForm} className="text-[11.5px] text-[#64746C] hover:underline">
+                Cancelar edição
+              </button>
+            )}
+
+            <div className="max-h-64 divide-y divide-[#ECEEF2] overflow-y-auto rounded-xl border border-[#DCE5E2]">
+              {appointmentTypes.map((item) => (
+                <div key={item.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[13px]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className="h-3 w-3 shrink-0 rounded-full"
+                      style={{ backgroundColor: item.color }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate font-semibold text-[#1F3028]">{item.name}</span>
+                    <span className="text-[11.5px] text-[#64746C] tabular-nums">{item.duration_minutes} min</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => startEditType(item)}
+                      aria-label={`Editar ${item.name}`}
+                      className="rounded-lg p-1.5 text-[#52615B] hover:bg-[#E9F3F0] hover:text-[#126B55]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete({ kind: 'type', id: item.id, label: item.name })}
+                      aria-label={`Excluir ${item.name}`}
+                      className="rounded-lg p-1.5 text-[#64746C] hover:bg-[#FEE2E2] hover:text-[#DC2626]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {appointmentTypes.length === 0 && (
+                <p className="px-4 py-6 text-center text-[12.5px] text-[#64746C]">
+                  Nenhum tipo de agendamento cadastrado.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Popup de confirmação de exclusão */}
+      {confirmDelete && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-delete-title"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[#DCE5E2] bg-white p-5 shadow-2xl">
+            <h3 id="confirm-delete-title" className="text-[15px] font-bold text-[#111827]">
+              Confirmar exclusão
+            </h3>
+            <p className="mt-2 text-[13px] text-[#4B5563]">
+              Tem certeza que deseja excluir{' '}
+              <span className="font-semibold text-[#111827]">“{confirmDelete.label}”</span>?
+              Esta ação não pode ser desfeita.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(null)}
+                className="rounded-xl border border-[#E5E7EB] px-4 py-2 text-[12.5px] font-semibold text-[#4B5563] hover:bg-[#F3F4F6]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => void executeConfirmedDelete()}
+                className="rounded-xl bg-[#DC2626] px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-[#B91C1C]"
+              >
+                Excluir
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
