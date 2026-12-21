@@ -92,3 +92,56 @@ export function splitMessageIntoChunks(text: string, maxChars = 400, maxChunks =
   const tail = grouped.slice(maxChunks - 1).join('\n\n');
   return [...head, tail];
 }
+
+const INTERNAL_LEAK_LINE_PATTERNS: RegExp[] = [
+  /movi\s+(a\s+|esta\s+|sua\s+)?(conversa|atendimento|lead|card|contato|você)\s+para\s+(a\s+)?(etapa|stage|fase|coluna)/i,
+  /atualizei\s+(o\s+|a\s+)?(kanban|funil|etapa|stage|card|crm)/i,
+  /(alterei|mudei|transferi|avancei)\s+(a\s+|o\s+)?(etapa|stage|funil|kanban|card|crm)/i,
+  /(agora\s+você\s+está|você\s+está)\s+n[ao]\s+(etapa|stage|fase|coluna)\s+/i,
+  /\b(move_kanban_stage|pause_and_open_case|system_prompt|metadata_json|rag_chunks)\b/i,
+  /^\[?(orienta[cç][aã]o\s+humana|nota\s+interna|sistema|kanban|crm|stage)\]?\s*:/i,
+];
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Remove vazamentos de estado interno (etapa/stage do Kanban, nomes de tools,
+ * notas do sistema ou orientações humanas) antes de enviar a resposta ao cliente.
+ */
+export function sanitizeCustomerReply(text: string, stageNames: string[] = []): string {
+  if (!text) return '';
+  const cleaned = text
+    .replace(/\[(?:orienta[cç][aã]o\s+humana|nota\s+interna|sistema)[^\]]*\]/gi, '')
+    .replace(/\((?:etapa|stage|kanban|funil)\s*:[^)]*\)/gi, '')
+    .replace(/\(\s*(?:movid[oa]|atualizad[oa]|alterad[oa])\s+para\s+[^)]*\)/gi, '');
+
+  const stageLeakPatterns = stageNames
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((stage) => new RegExp(`\\b(?:etapa|stage|funil|kanban|coluna)\\b.*${escapeRegex(stage)}`, 'i'));
+
+  const keptLines: string[] = [];
+  for (const rawLine of cleaned.split('\n')) {
+    const line = rawLine.trim();
+    if (!line) {
+      keptLines.push('');
+      continue;
+    }
+    const sentences = line.split(/(?<=[.!?])\s+/);
+    const safeSentences = sentences.filter(
+      (s) =>
+        !INTERNAL_LEAK_LINE_PATTERNS.some((re) => re.test(s)) &&
+        !stageLeakPatterns.some((re) => re.test(s))
+    );
+    if (safeSentences.length > 0) {
+      keptLines.push(safeSentences.join(' ').trim());
+    }
+  }
+
+  return keptLines
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
