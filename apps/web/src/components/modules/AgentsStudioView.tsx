@@ -120,6 +120,14 @@ export function AgentsStudioView() {
     max_chunks: 4,
     typing_simulation: true,
   });
+  const [guardrails, setGuardrails] = useState({
+    no_price_promises: true,
+    no_unconfirmed_schedule: true,
+    no_negotiation: false,
+    no_clinical_claims: false,
+    disclose_ai_identity: true,
+    no_internal_leaks: true,
+  });
   const [savingPacing, setSavingPacing] = useState(false);
   const [pacingSaved, setPacingSaved] = useState(false);
 
@@ -149,6 +157,7 @@ export function AgentsStudioView() {
         chunk_delay_ms?: number;
         max_chunks?: number;
         typing_simulation?: boolean;
+        guardrails?: Partial<typeof guardrails>;
       }>('/settings/ai-control').catch(() => null),
     ])
       .then(([agRes, provRes, toolRes, queueRes, colRes, pacingRes]) => {
@@ -168,6 +177,9 @@ export function AgentsStudioView() {
             max_chunks: pacingRes.max_chunks ?? 4,
             typing_simulation: pacingRes.typing_simulation ?? true,
           });
+          if (pacingRes.guardrails) {
+            setGuardrails((prev) => ({ ...prev, ...pacingRes.guardrails }));
+          }
         }
       })
       .catch((err) => {
@@ -197,19 +209,35 @@ export function AgentsStudioView() {
       chunk_delay_ms: clamp(pacing.chunk_delay_ms, 0, 10_000, 1200),
       max_chunks: clamp(pacing.max_chunks, 1, 8, 4),
       typing_simulation: Boolean(pacing.typing_simulation),
+      guardrails,
     };
     try {
-      const updated = await apiFetch<typeof pacing>('/settings/ai-control', {
+      const updated = await apiFetch<typeof pacing & { guardrails?: typeof guardrails }>('/settings/ai-control', {
         method: 'PATCH',
         body: JSON.stringify(payload),
       });
       setPacing((prev) => ({ ...prev, ...payload, ...updated }));
+      if (updated.guardrails) setGuardrails((prev) => ({ ...prev, ...updated.guardrails }));
       setPacingSaved(true);
       setTimeout(() => setPacingSaved(false), 2000);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Erro ao salvar ritmo de resposta.');
     } finally {
       setSavingPacing(false);
+    }
+  }
+
+  async function toggleGuardrail(key: keyof typeof guardrails) {
+    const next = { ...guardrails, [key]: !guardrails[key] };
+    setGuardrails(next);
+    try {
+      await apiFetch('/settings/ai-control', {
+        method: 'PATCH',
+        body: JSON.stringify({ guardrails: next }),
+      });
+    } catch (err) {
+      setGuardrails(guardrails);
+      setErrorMsg(err instanceof Error ? err.message : 'Erro ao atualizar regra de segurança.');
     }
   }
 
@@ -894,6 +922,83 @@ export function AgentsStudioView() {
           )}
         </div>
       )}
+
+      {/* Transparência total: O que o agente já sabe fazer x O que ele nunca faz */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="rounded-2xl border border-[#DCE5E2] bg-white p-5">
+          <h2 className="text-[15px] font-bold text-[#1F3028]">O que ele já sabe fazer</h2>
+          <ul className="mt-3.5 space-y-2 text-[12.5px] leading-relaxed text-[#43534B]">
+            {[
+              'Consultar o que a empresa atende na base de conhecimento (RAG)',
+              'Ver os compromissos futuros marcados do cliente',
+              'Verificar conflito de horário e marcar reunião ou atendimento',
+              'Remarcar um compromisso para nova data e hora',
+              'Cancelar um compromisso com registro do motivo',
+              'Anotar e atualizar dados do cliente (nome e telefone)',
+              'Ler em tempo real todas as etapas (stages) do funil Kanban',
+              'Criar e mover oportunidades de etapa em silêncio no background',
+              'Adicionar etiquetas (tags) na conversa',
+              'Pausar e abrir caso para atendimento humano quando tiver dúvida',
+              'Usar orientações confirmadas pela equipe humana na mesma conversa',
+              'Transferir para fila humana ou para outro agente especialista',
+              'Executar integrações HTTP/webhooks configuradas nas Tools',
+            ].map((item) => (
+              <li key={item} className="flex items-start gap-2">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#126B55]" aria-hidden="true" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="rounded-2xl border border-[#DCE5E2] bg-white p-5">
+          <h2 className="text-[15px] font-bold text-[#1F3028]">O que ele nunca faz</h2>
+          <ul className="mt-3.5 space-y-2 text-[12.5px] leading-relaxed text-[#43534B]">
+            {[
+              'Insistir com quem pediu para parar ou cancelar contato',
+              'Disparar mensagens sem espaçar o envio (respeita o ritmo configurado)',
+              'Prometer atendimento humano sem abrir caso de verdade',
+              'Afirmar registro ou agendamento que a ferramenta não confirmou',
+              'Vazar dados de outra empresa (bancos totalmente isolados)',
+            ].map((item) => (
+              <li key={item} className="flex items-start gap-2">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#DC2626]" aria-hidden="true" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-4 space-y-2 border-t border-[#DCE5E2] pt-3.5">
+            <p className="text-[11px] font-semibold tracking-wide text-[#64746C] uppercase">
+              Conferências configuráveis (esta empresa)
+            </p>
+            {(
+              [
+                { key: 'no_internal_leaks', label: 'Esconder etapas do funil, Kanban, tools e notas internas' },
+                { key: 'no_price_promises', label: 'Não prometer preço, desconto ou prazo por conta própria' },
+                { key: 'no_unconfirmed_schedule', label: 'Não oferecer ou confirmar horário sem checar a agenda' },
+                { key: 'disclose_ai_identity', label: 'Não esconder que é um assistente virtual quando perguntarem' },
+                { key: 'no_negotiation', label: 'Não negociar valores no lugar da equipe humana' },
+                { key: 'no_clinical_claims', label: 'Não fazer afirmações clínicas ou diagnósticos' },
+              ] as const
+            ).map((rule) => (
+              <label key={rule.key} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-[#F4F7F5] px-3 py-2 text-[12px] text-[#1F3028]">
+                <span>{rule.label}</span>
+                <input
+                  type="checkbox"
+                  checked={guardrails[rule.key]}
+                  onChange={() => void toggleGuardrail(rule.key)}
+                  className="h-4 w-4 shrink-0 rounded accent-[#126B55]"
+                />
+              </label>
+            ))}
+          </div>
+
+          <p className="mt-3 text-[11.5px] leading-relaxed text-[#64746C]">
+            Essas conferências são aplicadas antes de cada resposta sair. As cinco primeiras rodam sempre; os interruptores acima salvam automaticamente para esta empresa.
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

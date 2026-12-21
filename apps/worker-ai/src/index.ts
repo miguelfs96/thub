@@ -121,7 +121,7 @@ const worker = new Worker<AiExecutionJob>(
       : '';
 
     // Contexto dinâmico do Funil Kanban CRM (etapas, critérios e etapa atual desta conversa)
-    const [{ rows: stageRows }, { rows: currentDealRows }] = await Promise.all([
+    const [{ rows: stageRows }, { rows: currentDealRows }, { rows: aiControlRows }] = await Promise.all([
       query<{ name: string; ai_criteria: string | null }>(
         'SELECT name, ai_criteria FROM crm_stages ORDER BY position ASC, created_at ASC'
       ),
@@ -133,7 +133,36 @@ const worker = new Worker<AiExecutionJob>(
          LIMIT 1`,
         [conversationId]
       ),
+      query<{ value_json: Record<string, unknown> }>(
+        "SELECT value_json FROM system_settings WHERE key = 'ai_control' LIMIT 1"
+      ),
     ]);
+    const aiControlRaw = aiControlRows[0]?.value_json ?? {};
+    const guardrailsRaw = (aiControlRaw.guardrails as Record<string, boolean> | undefined) ?? {};
+    const guardrailRules: string[] = [
+      '- Nunca insista com quem pediu para parar ou cancelar contato.',
+      '- Nunca afirme um agendamento, alteração ou registro que a ferramenta não confirmou.',
+      '- Nunca prometa atendimento humano sem chamar pause_and_open_case.',
+    ];
+    if (guardrailsRaw.no_price_promises !== false) {
+      guardrailRules.push('- Nunca prometa preço, desconto ou prazo por conta própria.');
+    }
+    if (guardrailsRaw.no_unconfirmed_schedule !== false) {
+      guardrailRules.push('- Nunca ofereça ou confirme horário sem checar a agenda com as tools de agendamento.');
+    }
+    if (guardrailsRaw.no_negotiation) {
+      guardrailRules.push('- Nunca negocie valores ou condições comerciais no lugar da equipe humana.');
+    }
+    if (guardrailsRaw.no_clinical_claims) {
+      guardrailRules.push('- Nunca faça diagnósticos, prescrições ou afirmações clínicas.');
+    }
+    if (guardrailsRaw.disclose_ai_identity !== false) {
+      guardrailRules.push('- Nunca esconda que é um assistente virtual caso o cliente pergunte.');
+    }
+    if (guardrailsRaw.no_internal_leaks !== false) {
+      guardrailRules.push('- Nunca mencione etapas/stages do funil, Kanban, CRM, tools, RAG ou notas internas.');
+    }
+    const guardrailsBlock = `\n\n### O que você NUNCA faz (regras obrigatórias)\n${guardrailRules.join('\n')}`;
 
     const kanbanContext = stageRows.length
       ? `\n\n### Funil Kanban CRM (USO EXCLUSIVAMENTE INTERNO — NUNCA MENCIONE AO CLIENTE)\nEtapa atual desta conversa: ${
@@ -173,6 +202,7 @@ const worker = new Worker<AiExecutionJob>(
         : '',
       kanbanContext,
       privacyGuardContext,
+      guardrailsBlock,
       ragContext,
       historyInstructionsContext,
       instructionContext,
