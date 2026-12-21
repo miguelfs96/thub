@@ -258,7 +258,8 @@ export async function buildAgentTools(
         timezone: 'America/Sao_Paulo',
         business_hours: `${String(startHour).padStart(2, '0')}:00 às ${String(endHour).padStart(2, '0')}:00`,
         duration_minutes,
-        free_slots: freeSlots,
+        total_available: freeSlots.length,
+        free_slots: freeSlots.slice(0, 3),
       };
     },
   });

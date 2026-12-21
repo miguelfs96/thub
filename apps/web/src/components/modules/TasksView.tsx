@@ -73,6 +73,30 @@ function startOfWeek(d: Date): Date {
   return copy;
 }
 
+interface AppointmentItem {
+  id: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  status: 'scheduled' | 'rescheduled' | 'cancelled' | 'completed';
+  contact_name: string | null;
+  contact_phone: string | null;
+  created_by: 'ai' | 'human' | 'api';
+}
+
+function appointmentToTask(a: AppointmentItem): TaskItem {
+  return {
+    id: `appt:${a.id}`,
+    title: a.status === 'rescheduled' ? `${a.title} (Reagendado)` : a.title,
+    task_type: 'meeting',
+    due_at: a.starts_at,
+    status: a.status === 'completed' ? 'done' : 'pending',
+    contact_name: a.contact_name ?? a.contact_phone ?? null,
+    assigned_user_id: null,
+    assigned_user_name: a.created_by === 'ai' ? 'Agenda IA' : 'Agenda',
+  };
+}
+
 export function TasksView() {
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [team, setTeam] = useState<TeamUser[]>([]);
@@ -98,10 +122,14 @@ export function TasksView() {
     }
     Promise.all([
       apiFetch<{ tasks: TaskItem[] }>('/crm/tasks'),
+      apiFetch<{ appointments: AppointmentItem[] }>('/appointments').catch(() => ({ appointments: [] })),
       apiFetch<{ users: TeamUser[] }>('/users'),
     ])
-      .then(([tRes, uRes]) => {
-        setTasks(tRes.tasks ?? []);
+      .then(([tRes, aRes, uRes]) => {
+        const apptItems = (aRes.appointments ?? [])
+          .filter((a) => a.status !== 'cancelled')
+          .map(appointmentToTask);
+        setTasks([...apptItems, ...(tRes.tasks ?? [])]);
         const users = uRes.users ?? [];
         setTeam(users);
         if (users.length > 0 && !assignedUserId) {
@@ -182,7 +210,19 @@ export function TasksView() {
     const dueIso = dueAt ? new Date(dueAt).toISOString() : null;
     const memberObj = team.find((u) => u.id === assignedUserId);
 
-    if (editingTaskId) {
+    if (editingTaskId?.startsWith('appt:')) {
+      const apptId = editingTaskId.slice(5);
+      const res = await apiFetch<{ appointment: AppointmentItem }>(`/appointments/${apptId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          title: title.trim().replace(/\s*\(Reagendado\)$/i, ''),
+          ...(dueIso ? { starts_at: dueIso } : {}),
+        }),
+      });
+      setTasks((prev) =>
+        prev.map((t) => (t.id === editingTaskId ? appointmentToTask(res.appointment) : t))
+      );
+    } else if (editingTaskId) {
       const res = await apiFetch<{ task: TaskItem }>(`/crm/tasks/${editingTaskId}`, {
         method: 'PATCH',
         body: JSON.stringify({
@@ -221,6 +261,14 @@ export function TasksView() {
     setTasks((prev) =>
       prev.map((t) => (t.id === task.id ? { ...t, status: nextStatus } : t))
     );
+    if (task.id.startsWith('appt:')) {
+      const apptId = task.id.slice(5);
+      await apiFetch(`/appointments/${apptId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus === 'done' ? 'completed' : 'scheduled' }),
+      }).catch(() => {});
+      return;
+    }
     await apiFetch(`/crm/tasks/${task.id}`, {
       method: 'PATCH',
       body: JSON.stringify({ status: nextStatus }),
@@ -228,6 +276,11 @@ export function TasksView() {
   }
 
   async function handleDelete(id: string) {
+    if (id.startsWith('appt:')) {
+      await apiFetch(`/appointments/${id.slice(5)}`, { method: 'DELETE' });
+      setTasks((prev) => prev.filter((t) => t.id !== id));
+      return;
+    }
     await apiFetch(`/crm/tasks/${id}`, { method: 'DELETE' });
     setTasks((prev) => prev.filter((t) => t.id !== id));
   }
